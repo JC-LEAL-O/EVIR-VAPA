@@ -388,6 +388,9 @@
           <option value="Supervisor Turno VAPA" style="color:#0F172A;">Supervisor Turno VAPA</option>
         </select>
       </div>
+      <button class="btn btn-outline" id="neonStatusBtn" onclick="openNeonDiagnosticsModal()" title="Verificar estado en vivo y tablas procesadas en Neon PostgreSQL" style="font-weight:800;">
+        ☁️ Neon: Verificando...
+      </button>
       <label class="btn btn-orange" for="xlsxUpload">📂 Cargar EVIR (.xlsx / .csv Masivo o Diario)</label>
       <input type="file" id="xlsxUpload" accept=".xlsx,.xls,.csv" multiple style="display:none" />
       <button class="btn btn-outline" onclick="exportFullExcel()">📥 Exportar Excel (5 Pestañas)</button>
@@ -1204,6 +1207,33 @@
     </div>
   </div>
 
+  <!-- MODAL DE VERIFICACIÓN Y DIAGNÓSTICO EN VIVO NEON POSTGRESQL -->
+  <div class="modal-backdrop" id="neonModal">
+    <div class="modal-card" style="max-width:650px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div class="card-title" style="font-size:15.5px;">☁️ Verificador en Vivo — Base de Datos Neon PostgreSQL (Vercel Cloud)</div>
+        <button class="btn btn-light btn-sm" onclick="closeNeonDiagnosticsModal()">✕</button>
+      </div>
+      <div id="neonModalBanner" style="padding:10px 12px; border-radius:8px; margin-bottom:12px; font-size:12.5px; font-weight:700; background:#F8FAFC; border:1px solid var(--border);">
+        Consultando estado de Neon PostgreSQL...
+      </div>
+      <div id="neonModalMetrics" style="background:#F8FAFC; border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:12px; font-size:12px; line-height:1.6;">
+        Ejecutando consulta de verificación SQL...
+      </div>
+      <div style="font-size:11.5px; color:var(--muted); margin-bottom:14px; background:#EFF6FF; border:1px solid #BFDBFE; padding:8px 10px; border-radius:6px; color:#1E3A8A;">
+        💡 <strong>Cómo comprobar también en el panel de Neon:</strong> En Vercel ve a <b>Storage → Neon → Open in Neon → Tables</b>. Verás las tablas <code>evir_jornadas</code> (una fila por cada día cargado con su conteo de eventos) y <code>evir_config_state</code> (couriers, flota, matriz diario, viáticos y bitácora).
+      </div>
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <button class="btn btn-blue" onclick="refreshNeonDiagnostics()">🧪 Probar Conexión SQL Ahora</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-green" onclick="forcePushAllToNeon()">☁️⬆️ Subir Todo a Neon</button>
+          <button class="btn btn-purple" onclick="forcePullAllFromNeon()">☁️⬇️ Descargar desde Neon</button>
+          <button class="btn btn-light" onclick="closeNeonDiagnosticsModal()">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
 <script>
 // ============================================================================
 // 1. DATOS MAESTROS REALES ESTACIÓN VAPA (BBDD + DIARIO + 5 JORNADAS SEMILLA)
@@ -1905,7 +1935,7 @@ async function restoreSnapshotById(snapId) {
   if (snap.payload.HOLIDAYS_DB) HOLIDAYS_DB = JSON.parse(JSON.stringify(snap.payload.HOLIDAYS_DB));
   sanitizeDaysDB();
   logAuditEvent("Restauración", snap.id, "Estado actual", `Snapshot ${snap.ts}`, snap.label);
-  persistAll();
+  persistAll({ replaceAllDays: true });
   rebuildAllAudits();
   alert("✅ Sistema restaurado exitosamente al punto seleccionado.");
 }
@@ -1935,7 +1965,7 @@ function mirrorToIndexedDB(savedAtMs = Date.now()) {
   });
 }
 
-function persistAll() {
+function persistAll(syncOpts = {}) {
   const daysJson = JSON.stringify(DAYS_DB);
   if (!daysJson || daysJson === "{}") {
     console.warn("DAYS_DB vacío bloqueado por protección anti-pérdida.");
@@ -1947,6 +1977,13 @@ function persistAll() {
 
   // 2. Liberar snapshots pesados de localStorage y sincronizar datos operativos
   releaseHeavyLocalStorageKeys();
+
+  // 3. Encolar sincronización automática hacia Neon PostgreSQL cuando se ejecuta en línea (Vercel)
+  if (!syncOpts || !syncOpts.skipNeon) {
+    if (typeof scheduleNeonCloudSync === "function") {
+      scheduleNeonCloudSync(syncOpts);
+    }
+  }
 
   const writeOperationalToLocalStorage = (trimAudit = false) => {
     localStorage.setItem("vapa_pro_couriers", JSON.stringify(COURIERS));
@@ -3098,11 +3135,12 @@ function deleteActiveDay() {
     return;
   }
   if (!confirm(`¿Estás seguro de eliminar todos los registros EVIR del día ${isoToDMY(activeDate)}? Se creará un punto de restauración automático previo.`)) return;
-  createSnapshot(`Antes de eliminar día ${isoToDMY(activeDate)}`);
-  logAuditEvent("Gestor Días", isoToDMY(activeDate), `${(DAYS_DB[activeDate]||[]).length} eventos`, "ELIMINADO", "Eliminación manual de jornada activa");
-  delete DAYS_DB[activeDate];
+  const removedDay = activeDate;
+  createSnapshot(`Antes de eliminar día ${isoToDMY(removedDay)}`);
+  logAuditEvent("Gestor Días", isoToDMY(removedDay), `${(DAYS_DB[removedDay]||[]).length} eventos`, "ELIMINADO", "Eliminación manual de jornada activa");
+  delete DAYS_DB[removedDay];
   activeDate = Object.keys(DAYS_DB).sort().pop();
-  persistAll();
+  persistAll({ deletedDays: [removedDay] });
   rebuildAllAudits();
 }
 
@@ -3117,7 +3155,7 @@ function deleteDayByIso(dayIso) {
   logAuditEvent("Gestor Días", isoToDMY(dayIso), `${(DAYS_DB[dayIso]||[]).length} eventos`, "ELIMINADO", "Eliminación desde Mantenedor BBDD");
   delete DAYS_DB[dayIso];
   if (activeDate === dayIso) activeDate = Object.keys(DAYS_DB).sort().pop();
-  persistAll();
+  persistAll({ deletedDays: [dayIso] });
   rebuildAllAudits();
 }
 
@@ -3131,7 +3169,7 @@ function deleteDaysOutOfRange() {
     logAuditEvent("Gestor Días", isoToDMY(d), `${(DAYS_DB[d]||[]).length} eventos`, "ELIMINADO", "Limpieza fuera de rango");
     delete DAYS_DB[d];
   });
-  persistAll();
+  persistAll({ deletedDays: outDays });
   rebuildAllAudits();
 }
 
@@ -5602,7 +5640,7 @@ async function handleEvirFilesUpload(files) {
     `Lote: ${isoToDMY(loadedDates[0])} al ${isoToDMY(latestBatchDate)}`
   );
 
-  persistAll();
+  persistAll({ days: loadedDates });
   rebuildAllAudits();
 
   let msg = `✅ Importación EVIR completada con éxito (${processedFiles.length} archivo(s)):\n` +
@@ -6561,7 +6599,7 @@ function importJsonBackup(e) {
       runControlledDiarioMigration();
       activeDate = Object.keys(DAYS_DB).sort().pop();
       logAuditEvent("Restauración JSON", f.name, "Estado previo respaldado en Snapshot", `${Object.keys(DAYS_DB).length} días restaurados`, "Restauración validada sin pérdida");
-      persistAll();
+      persistAll({ replaceAllDays: true });
       rebuildAllAudits();
       alert("✅ Respaldo JSON validado, cargado y verificado correctamente (se creó un punto de restauración automático previo).");
     } catch (err) {
@@ -6575,6 +6613,18 @@ function importJsonBackup(e) {
 async function factoryReset() {
   if (!confirm("¿Restaurar los datos a los valores iniciales de estación VAPA? Se creará un Snapshot automático en caso de que desees deshacer.")) return;
   createSnapshot("Antes de restaurar valores de fábrica");
+  if (window.location.protocol !== "file:" && neonSyncState.available) {
+    if (confirm("¿Deseas reiniciar TAMBIÉN la base de datos en línea (Neon Cloud) a los valores iniciales?\n(Cancelar = reiniciar solo este navegador y volver a descargar desde Neon)")) {
+      try {
+        await fetch("/api/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reset_all", auditor: getActiveAuditor() })
+        });
+      } catch (_) {}
+      localStorage.removeItem("vapa_pro_neon_initialized");
+    }
+  }
   localStorage.removeItem("vapa_pro_couriers");
   localStorage.removeItem("vapa_pro_vehicles");
   localStorage.removeItem("vapa_pro_days");
@@ -6594,6 +6644,416 @@ function openTab(id) {
   const pnl = document.getElementById("panel-" + id);
   if (btn) btn.classList.add("active");
   if (pnl) pnl.classList.add("active");
+}
+
+// ============================================================================
+// 10. MOTOR DE SINCRONIZACIÓN EN TIEMPO REAL Y VERIFICADOR NEON POSTGRESQL
+// ============================================================================
+const neonSyncState = {
+  available: false,
+  status: "CHECKING", // CHECKING | LOCAL_FILE | CONNECTED | SYNCING | ERROR
+  host: "",
+  database: "",
+  pgVersion: "",
+  latencyMs: 0,
+  neonDaysCount: 0,
+  neonEventsCount: 0,
+  minDay: null,
+  maxDay: null,
+  lastSyncAt: "",
+  lastError: "",
+  dirtyConfig: false,
+  dirtyDays: new Set(),
+  deletedDays: new Set(),
+  replaceAllDays: false,
+  timer: null,
+  inFlight: false
+};
+
+function updateNeonStatusBadge() {
+  const btn = document.getElementById("neonStatusBtn");
+  if (!btn) return;
+  if (neonSyncState.status === "LOCAL_FILE") {
+    btn.innerHTML = `💻 Modo Local (IndexedDB)`;
+    btn.style.background = "rgba(255,255,255,0.14)";
+    btn.style.borderColor = "rgba(255,255,255,0.35)";
+  } else if (neonSyncState.status === "SYNCING") {
+    btn.innerHTML = `🔄 Neon: Guardando...`;
+    btn.style.background = "#D97706";
+    btn.style.borderColor = "#FCD34D";
+  } else if (neonSyncState.status === "CONNECTED") {
+    btn.innerHTML = `🟢 Neon Cloud: ${neonSyncState.neonDaysCount} días`;
+    btn.style.background = "#059669";
+    btn.style.borderColor = "#6EE7B7";
+  } else if (neonSyncState.status === "ERROR") {
+    btn.innerHTML = `🔴 Neon: Revisar Conexión`;
+    btn.style.background = "#DC2626";
+    btn.style.borderColor = "#FCA5A5";
+  } else {
+    btn.innerHTML = `☁️ Neon: Verificando...`;
+    btn.style.background = "rgba(255,255,255,0.14)";
+  }
+}
+
+function scheduleNeonCloudSync(opts = {}) {
+  if (window.location.protocol === "file:") return;
+  neonSyncState.dirtyConfig = true;
+  if (opts && opts.replaceAllDays) {
+    neonSyncState.replaceAllDays = true;
+    Object.keys(DAYS_DB || {}).filter(isValidIsoDate).forEach(d => neonSyncState.dirtyDays.add(d));
+  }
+  if (opts && Array.isArray(opts.days)) {
+    opts.days.filter(isValidIsoDate).forEach(d => neonSyncState.dirtyDays.add(d));
+  } else if (activeDate && DAYS_DB[activeDate] && isValidIsoDate(activeDate)) {
+    neonSyncState.dirtyDays.add(activeDate);
+  }
+  if (opts && Array.isArray(opts.deletedDays)) {
+    opts.deletedDays.forEach(d => {
+      neonSyncState.deletedDays.add(d);
+      neonSyncState.dirtyDays.delete(d);
+    });
+  }
+  if (neonSyncState.timer) clearTimeout(neonSyncState.timer);
+  neonSyncState.timer = setTimeout(() => {
+    flushNeonSyncQueue();
+  }, 450);
+}
+
+async function flushNeonSyncQueue() {
+  if (window.location.protocol === "file:") return;
+  if (neonSyncState.inFlight) {
+    // Re-agendar si ya hay una subida en curso
+    if (neonSyncState.timer) clearTimeout(neonSyncState.timer);
+    neonSyncState.timer = setTimeout(flushNeonSyncQueue, 700);
+    return;
+  }
+  const hasWork = neonSyncState.dirtyConfig || neonSyncState.dirtyDays.size > 0 || neonSyncState.deletedDays.size > 0 || neonSyncState.replaceAllDays;
+  if (!hasWork) return;
+
+  neonSyncState.inFlight = true;
+  neonSyncState.status = "SYNCING";
+  updateNeonStatusBadge();
+
+  const doReplace = neonSyncState.replaceAllDays;
+  const daysToUpload = [...neonSyncState.dirtyDays].filter(d => DAYS_DB[d]);
+  const daysToDelete = [...neonSyncState.deletedDays];
+  const doConfig = neonSyncState.dirtyConfig;
+
+  neonSyncState.replaceAllDays = false;
+  neonSyncState.dirtyDays.clear();
+  neonSyncState.deletedDays.clear();
+  neonSyncState.dirtyConfig = false;
+
+  try {
+    const auditor = getActiveAuditor();
+
+    if (doReplace) {
+      await fetch("/api/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset_all", auditor })
+      });
+    } else if (daysToDelete.length > 0) {
+      await fetch("/api/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete_days", days: daysToDelete, auditor })
+      });
+    }
+
+    // Enviar jornadas en bloques de 20 días para mantenerse muy por debajo del límite de 4.5 MB por petición en Vercel
+    const CHUNK_SIZE = 20;
+    let lastRespData = null;
+
+    if (daysToUpload.length === 0 && doConfig) {
+      const resp = await fetch("/api/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "upsert_config",
+          auditor,
+          config: { COURIERS, VEHICLES, DIARIO_OV, VIATICO_OV, HOLIDAYS_DB, AUDIT_LOG }
+        })
+      });
+      lastRespData = await resp.json();
+      if (!resp.ok || !lastRespData.ok) throw new Error(lastRespData.error || `HTTP ${resp.status}`);
+    } else {
+      for (let i = 0; i < daysToUpload.length; i += CHUNK_SIZE) {
+        const slice = daysToUpload.slice(i, i + CHUNK_SIZE);
+        const daysMap = {};
+        slice.forEach(d => { if (DAYS_DB[d]) daysMap[d] = DAYS_DB[d]; });
+        const includeCfg = (i + CHUNK_SIZE >= daysToUpload.length) && doConfig;
+
+        const btn = document.getElementById("neonStatusBtn");
+        if (btn && daysToUpload.length > CHUNK_SIZE) {
+          btn.innerHTML = `🔄 Neon: ${Math.min(i + CHUNK_SIZE, daysToUpload.length)}/${daysToUpload.length} días...`;
+        }
+
+        const resp = await fetch("/api/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "sync_bundle",
+            auditor,
+            daysMap,
+            config: includeCfg ? { COURIERS, VEHICLES, DIARIO_OV, VIATICO_OV, HOLIDAYS_DB, AUDIT_LOG } : undefined
+          })
+        });
+        lastRespData = await resp.json();
+        if (!resp.ok || !lastRespData.ok) throw new Error(lastRespData.error || `HTTP ${resp.status}`);
+      }
+    }
+
+    neonSyncState.available = true;
+    neonSyncState.status = "CONNECTED";
+    neonSyncState.lastError = "";
+    neonSyncState.lastSyncAt = formatNowDMYHM();
+    if (lastRespData) {
+      neonSyncState.host = lastRespData.host || neonSyncState.host;
+      neonSyncState.database = lastRespData.database || neonSyncState.database;
+      neonSyncState.latencyMs = lastRespData.latencyMs || neonSyncState.latencyMs;
+      if (lastRespData.neonTotals) {
+        neonSyncState.neonDaysCount = lastRespData.neonTotals.daysCount;
+        neonSyncState.neonEventsCount = lastRespData.neonTotals.totalEvents;
+        neonSyncState.minDay = lastRespData.neonTotals.minDay;
+        neonSyncState.maxDay = lastRespData.neonTotals.maxDay;
+      }
+    }
+    localStorage.setItem("vapa_pro_neon_initialized", "1");
+    updateNeonStatusBadge();
+  } catch (err) {
+    console.warn("Error al sincronizar con Neon:", err);
+    neonSyncState.status = "ERROR";
+    neonSyncState.lastError = err.message || String(err);
+    updateNeonStatusBadge();
+  } finally {
+    neonSyncState.inFlight = false;
+  }
+}
+
+async function initNeonCloudSync() {
+  if (window.location.protocol === "file:") {
+    neonSyncState.status = "LOCAL_FILE";
+    updateNeonStatusBadge();
+    return;
+  }
+
+  updateNeonStatusBadge();
+  try {
+    const resp = await fetch("/api/sync?mode=pull", { cache: "no-store" });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      throw new Error(data.error || `HTTP ${resp.status}`);
+    }
+
+    neonSyncState.available = true;
+    neonSyncState.host = data.host || "";
+    neonSyncState.database = data.database || "";
+    neonSyncState.latencyMs = data.latencyMs || 0;
+
+    const neonDays = (data.DAYS_DB && typeof data.DAYS_DB === "object") ? data.DAYS_DB : {};
+    const neonDayKeys = Object.keys(neonDays).filter(isValidIsoDate);
+    const localDayKeys = Object.keys(DAYS_DB || {}).filter(isValidIsoDate);
+    const alreadyInit = localStorage.getItem("vapa_pro_neon_initialized") === "1";
+    const seedKeys = new Set(Object.keys(SEED_DAYS));
+
+    if (neonDayKeys.length === 0) {
+      // Primera conexión cuando Neon está recién activado y vacío: subir automáticamente todos los datos actuales a Neon
+      neonSyncState.status = "SYNCING";
+      updateNeonStatusBadge();
+      localDayKeys.forEach(d => neonSyncState.dirtyDays.add(d));
+      neonSyncState.dirtyConfig = true;
+      await flushNeonSyncQueue();
+      return;
+    }
+
+    // Si este navegador tenía días cargados localmente antes de activar Neon que aún no están en Neon, conservarlos y subirlos
+    const unsyncedLocalDays = !alreadyInit
+      ? localDayKeys.filter(d => !neonDays[d] && !seedKeys.has(d))
+      : [];
+
+    const mergedDays = { ...neonDays };
+    unsyncedLocalDays.forEach(d => { mergedDays[d] = DAYS_DB[d]; });
+
+    DAYS_DB = mergedDays;
+    if (data.COURIERS && typeof data.COURIERS === "object") {
+      COURIERS = !alreadyInit ? { ...data.COURIERS, ...COURIERS } : data.COURIERS;
+    }
+    if (data.VEHICLES && typeof data.VEHICLES === "object") {
+      VEHICLES = !alreadyInit ? { ...data.VEHICLES, ...VEHICLES } : data.VEHICLES;
+    }
+    if (data.DIARIO_OV && typeof data.DIARIO_OV === "object") {
+      DIARIO_OV = !alreadyInit ? { ...data.DIARIO_OV, ...DIARIO_OV } : data.DIARIO_OV;
+    }
+    if (data.VIATICO_OV && typeof data.VIATICO_OV === "object") {
+      VIATICO_OV = !alreadyInit ? { ...data.VIATICO_OV, ...VIATICO_OV } : data.VIATICO_OV;
+    }
+    if (data.HOLIDAYS_DB && typeof data.HOLIDAYS_DB === "object") {
+      HOLIDAYS_DB = { ...SEED_HOLIDAYS, ...data.HOLIDAYS_DB };
+    }
+    if (Array.isArray(data.AUDIT_LOG) && data.AUDIT_LOG.length > 0) {
+      AUDIT_LOG = data.AUDIT_LOG;
+    }
+
+    sanitizeDaysDB();
+    ensureBbddEntityDefaults();
+
+    const finalSorted = Object.keys(DAYS_DB).filter(isValidIsoDate).sort();
+    if (finalSorted.length) {
+      activeDate = finalSorted[finalSorted.length - 1];
+      rangeToDate = finalSorted[finalSorted.length - 1];
+    }
+
+    persistAll({ skipNeon: true });
+    localStorage.setItem("vapa_pro_neon_initialized", "1");
+    rebuildAllAudits();
+
+    let totalEvs = 0;
+    finalSorted.forEach(d => { totalEvs += (DAYS_DB[d]?.length || 0); });
+    neonSyncState.neonDaysCount = neonDayKeys.length;
+    neonSyncState.neonEventsCount = totalEvs;
+    neonSyncState.minDay = finalSorted[0] || null;
+    neonSyncState.maxDay = finalSorted[finalSorted.length - 1] || null;
+    neonSyncState.lastSyncAt = formatNowDMYHM();
+    neonSyncState.status = "CONNECTED";
+    neonSyncState.lastError = "";
+    updateNeonStatusBadge();
+
+    if (unsyncedLocalDays.length > 0) {
+      unsyncedLocalDays.forEach(d => neonSyncState.dirtyDays.add(d));
+      neonSyncState.dirtyConfig = true;
+      await flushNeonSyncQueue();
+    }
+  } catch (err) {
+    console.warn("Neon init check:", err);
+    neonSyncState.status = "ERROR";
+    neonSyncState.lastError = err.message || String(err);
+    updateNeonStatusBadge();
+  }
+}
+
+function openNeonDiagnosticsModal() {
+  document.getElementById("neonModal").classList.add("open");
+  refreshNeonDiagnostics();
+}
+
+function closeNeonDiagnosticsModal() {
+  document.getElementById("neonModal").classList.remove("open");
+}
+
+async function refreshNeonDiagnostics() {
+  const banner = document.getElementById("neonModalBanner");
+  const metrics = document.getElementById("neonModalMetrics");
+  if (!banner || !metrics) return;
+
+  const localDaysCnt = Object.keys(DAYS_DB || {}).filter(isValidIsoDate).length;
+  const localEvCnt = Object.values(DAYS_DB || {}).reduce((s, a) => s + (Array.isArray(a) ? a.length : 0), 0);
+
+  if (window.location.protocol === "file:") {
+    banner.style.background = "#EFF6FF";
+    banner.style.borderColor = "#93C5FD";
+    banner.style.color = "#1E3A8A";
+    banner.innerHTML = `💻 Ejecutando desde archivo local (<code>file://</code>) — Almacenamiento activo en IndexedDB local (${localDaysCnt} días).`;
+    metrics.innerHTML = `
+      <div>• <strong>Modo Actual:</strong> Archivo HTML local en tu computador.</div>
+      <div>• <strong>Jornadas en este navegador:</strong> <b>${localDaysCnt} días</b> (${localEvCnt.toLocaleString('es-CL')} eventos EVIR).</div>
+      <div>• <strong>Conexión Neon Cloud:</strong> Se activa automáticamente al abrir tu enlace publicado en <b>Vercel (<code>https://...vercel.app</code>)</b>.</div>
+    `;
+    return;
+  }
+
+  banner.style.background = "#FFFBEB";
+  banner.style.borderColor = "#FCD34D";
+  banner.style.color = "#92400E";
+  banner.innerHTML = `🔄 Ejecutando prueba SQL en vivo contra Neon PostgreSQL (<code>/api/sync?mode=health</code>)...`;
+
+  try {
+    const resp = await fetch("/api/sync?mode=health", { cache: "no-store" });
+    const h = await resp.json();
+    if (!resp.ok || !h.ok) {
+      throw new Error(h.error || `Error HTTP ${resp.status}`);
+    }
+
+    neonSyncState.available = true;
+    neonSyncState.status = "CONNECTED";
+    neonSyncState.host = h.host;
+    neonSyncState.database = h.database;
+    neonSyncState.pgVersion = h.pgVersion;
+    neonSyncState.latencyMs = h.latencyMs;
+    neonSyncState.neonDaysCount = h.daysCount;
+    neonSyncState.neonEventsCount = h.totalEvents;
+    neonSyncState.minDay = h.minDay;
+    neonSyncState.maxDay = h.maxDay;
+    neonSyncState.lastSyncAt = formatNowDMYHM();
+    neonSyncState.lastError = "";
+    updateNeonStatusBadge();
+
+    const inSync = h.daysCount === localDaysCnt;
+    banner.style.background = "#ECFDF5";
+    banner.style.borderColor = "#10B981";
+    banner.style.color = "#065F46";
+    banner.innerHTML = `🟢 CONECTADO Y PROCESANDO CORRECTAMENTE EN NEON POSTGRESQL (${h.latencyMs} ms)`;
+
+    const rangeTxt = (h.minDay && h.maxDay) ? `${isoToDMY(h.minDay)} al ${isoToDMY(h.maxDay)}` : "Sin jornadas aún";
+    const lastUpdTxt = h.lastDayUpdate ? new Date(h.lastDayUpdate).toLocaleString("es-CL") : "—";
+    const cfgList = (h.configModules || []).map(m => `<code>${m.key}</code>`).join(", ") || "Pendiente primera escritura";
+
+    metrics.innerHTML = `
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div><strong>Servidor Host Neon:</strong><br/><code>${h.host}</code></div>
+        <div><strong>Base de Datos / Motor:</strong><br/><code>${h.database}</code> (${h.pgVersion})</div>
+        <div><strong>Variable Detectada en Vercel:</strong><br/><code>${h.envVarUsed}</code></div>
+        <div><strong>Latencia Consulta SQL:</strong><br/><span class="badge b-ok">${h.latencyMs} ms (Activo)</span></div>
+        <div><strong>Jornadas en Neon (<code>evir_jornadas</code>):</strong><br/><b style="font-size:14px; color:var(--fx-purple);">${h.daysCount} día(s)</b> ${inSync ? '<span class="badge b-ok">✓ 100% Sincronizado con pantalla</span>' : `<span class="badge b-warn">En pantalla: ${localDaysCnt} días</span>`}</div>
+        <div><strong>Total Eventos EVIR en Neon:</strong><br/><b style="font-size:14px; color:var(--fx-purple);">${Number(h.totalEvents).toLocaleString('es-CL')} eventos</b></div>
+        <div><strong>Rango Guardado en Nube:</strong><br/><b>${rangeTxt}</b></div>
+        <div><strong>Última Escritura en Neon:</strong><br/><b>${lastUpdTxt}</b></div>
+      </div>
+      <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+        <strong>Tablas de Configuración Activas (<code>evir_config_state</code>):</strong> ${cfgList}
+      </div>
+    `;
+  } catch (err) {
+    neonSyncState.status = "ERROR";
+    neonSyncState.lastError = err.message || String(err);
+    updateNeonStatusBadge();
+
+    banner.style.background = "#FEF2F2";
+    banner.style.borderColor = "#EF4444";
+    banner.style.color = "#991B1B";
+    banner.innerHTML = `🔴 No se pudo conectar con Neon PostgreSQL: ${escapeHtmlStr(neonSyncState.lastError)}`;
+    metrics.innerHTML = `
+      <div><strong>Lista de verificación rápida en Vercel:</strong></div>
+      <div>1. Confirma que hayas subido la carpeta <code>api/sync.js</code>, <code>vercel.json</code>, <code>package.json</code> e <code>index.html</code> a tu repositorio GitHub.</div>
+      <div>2. En Vercel ve a <b>Storage</b> y verifica que tu base <b>Neon</b> diga <b>Connected</b> a este proyecto (esto inyecta <code>DATABASE_URL</code>).</div>
+      <div>3. Si conectaste Neon después del último deploy, presiona <b>Redeploy</b> una vez en Vercel para activar las variables de entorno.</div>
+    `;
+  }
+}
+
+async function forcePushAllToNeon() {
+  if (window.location.protocol === "file:") {
+    return alert("Abre la aplicación desde tu enlace de Vercel para sincronizar con Neon Cloud.");
+  }
+  const allDays = Object.keys(DAYS_DB || {}).filter(isValidIsoDate);
+  allDays.forEach(d => neonSyncState.dirtyDays.add(d));
+  neonSyncState.dirtyConfig = true;
+  await flushNeonSyncQueue();
+  await refreshNeonDiagnostics();
+  if (neonSyncState.status === "CONNECTED") {
+    alert(`✅ Se subieron y verificaron ${neonSyncState.neonDaysCount} jornadas (${neonSyncState.neonEventsCount.toLocaleString('es-CL')} eventos) en Neon PostgreSQL.`);
+  }
+}
+
+async function forcePullAllFromNeon() {
+  if (window.location.protocol === "file:") {
+    return alert("Abre la aplicación desde tu enlace de Vercel para descargar desde Neon Cloud.");
+  }
+  await initNeonCloudSync();
+  await refreshNeonDiagnostics();
+  if (neonSyncState.status === "CONNECTED") {
+    alert(`✅ Datos actualizados desde Neon PostgreSQL (${Object.keys(DAYS_DB).length} jornadas en línea).`);
+  }
 }
 
 // Hidrata automáticamente desde IndexedDB al iniciar si existen snapshots o jornadas que superaron la cuota de localStorage
@@ -6647,7 +7107,10 @@ async function hydrateFromIndexedDBOnStartup() {
 }
 
 rebuildAllAudits();
-hydrateFromIndexedDBOnStartup();
+(async function bootStorageAndCloud() {
+  await hydrateFromIndexedDBOnStartup();
+  await initNeonCloudSync();
+})();
 </script>
 </body>
 </html>

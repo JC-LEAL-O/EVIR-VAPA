@@ -1,8 +1,11 @@
 {
   "name": "evir-vapa-auditoria",
-  "version": "3.2.1",
+  "version": "3.3.0",
   "private": true,
-  "description": "FedEx Express Estación VAPA — Sistema Inteligente de Control, Viáticos y Auditoría EVIR",
+  "description": "FedEx Express Estación VAPA — Sistema Inteligente de Control, Viáticos y Auditoría EVIR con Neon Cloud Sync",
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  },
   "scripts": {
     "start": "npx --yes serve . -l 3000"
   },
@@ -11,6 +14,7 @@
     "vapa",
     "auditoria",
     "flota",
-    "viaticos"
+    "viaticos",
+    "neon"
   ]
 }
