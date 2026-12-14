@@ -1,0 +1,2865 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FedEx Express VAPA — Sistema Inteligente de Control, Viáticos y Auditoría EVIR</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --fx-purple: #4D148C;
+      --fx-purple-dark: #2E0B57;
+      --fx-orange: #FF6600;
+      --bg: #F1F5F9;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --red: #DC2626;
+      --red-bg: #FEF2F2;
+      --amber: #D97706;
+      --amber-bg: #FFFBEB;
+      --green: #059669;
+      --green-bg: #ECFDF5;
+      --blue: #2563EB;
+      --blue-bg: #EFF6FF;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.45; }
+
+    /* Top Header */
+    .topbar {
+      background: linear-gradient(135deg, var(--fx-purple-dark), var(--fx-purple));
+      color: #fff; padding: 12px 22px; display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.18); position: sticky; top: 0; z-index: 100; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .fx-logo { font-size: 25px; font-weight: 900; letter-spacing: -1px; background: #fff; padding: 4px 10px; border-radius: 6px; line-height: 1; }
+    .fx-logo .fed { color: var(--fx-purple); }
+    .fx-logo .ex { color: var(--fx-orange); }
+    .brand-title h1 { font-size: 16px; font-weight: 800; letter-spacing: 0.2px; }
+    .brand-title p { font-size: 11.5px; color: #E2E8F0; }
+    .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    /* Buttons */
+    .btn {
+      border: none; border-radius: 6px; padding: 7px 13px; font-weight: 700; font-size: 12px;
+      cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-orange { background: var(--fx-orange); color: #fff; }
+    .btn-orange:hover { background: #e55b00; }
+    .btn-purple { background: var(--fx-purple); color: #fff; }
+    .btn-purple:hover { background: var(--fx-purple-dark); }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-red:hover { background: #b91c1c; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover { background: #047857; }
+    .btn-outline { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+    .btn-outline:hover { background: rgba(255,255,255,0.25); }
+    .btn-light { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-light:hover { background: #F8FAFC; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+
+    /* Tabs */
+    .nav-tabs {
+      background: #fff; border-bottom: 1px solid var(--border); padding: 0 22px;
+      display: flex; gap: 4px; overflow-x: auto;
+    }
+    .tab-btn {
+      background: none; border: none; padding: 11px 13px; font-size: 12.5px; font-weight: 700;
+      color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap;
+    }
+    .tab-btn:hover { color: var(--fx-purple); }
+    .tab-btn.active { color: var(--fx-purple); border-bottom-color: var(--fx-orange); }
+
+    /* Layout */
+    .container { max-width: 1560px; margin: 14px auto; padding: 0 18px 44px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .control-bar {
+      background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 15px;
+      margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .drop-zone {
+      border: 2px dashed #94A3B8; border-radius: 8px; padding: 7px 14px; background: #F8FAFC;
+      cursor: pointer; transition: 0.2s; font-size: 12px;
+    }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--fx-orange); background: #FFF7ED; }
+
+    /* KPIs & Charts */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+      border-left: 4px solid var(--fx-purple); box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .kpi-card.ok { border-left-color: var(--green); }
+    .kpi-card.warn { border-left-color: var(--amber); }
+    .kpi-card.danger { border-left-color: var(--red); }
+    .kpi-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 22px; font-weight: 800; margin: 3px 0 2px; color: var(--text); }
+    .kpi-sub { font-size: 11px; color: var(--muted); }
+
+    .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .chart-box { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px; height: 275px; position: relative; }
+
+    .banner-shield {
+      background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 8px; padding: 9px 14px;
+      margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px;
+    }
+    .banner-alarm {
+      background: #FEF2F2; border: 2px solid #EF4444; border-radius: 8px; padding: 10px 14px;
+      margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12.5px; color: #991B1B;
+    }
+
+    /* Cards & Tables */
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 15px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .card-title { font-size: 14.5px; font-weight: 800; color: var(--fx-purple-dark); }
+    .filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    select, input[type="text"], input[type="number"], input[type="date"], textarea {
+      border: 1px solid #CBD5E1; border-radius: 6px; padding: 5.5px 9px; font-size: 12px; background: #fff; color: var(--text);
+    }
+    select:focus, input:focus, textarea:focus { outline: 2px solid var(--fx-purple); border-color: transparent; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; max-height: 540px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      background: #F8FAFC; color: #334155; font-weight: 700; text-align: left;
+      padding: 8px 9px; border-bottom: 2px solid var(--border); white-space: nowrap; position: sticky; top: 0; z-index: 5;
+    }
+    td { padding: 7px 9px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:hover td { background: #F8FAFC; }
+    tr.row-err td { background: #FFF5F5; }
+    tr.row-warn td { background: #FFFBEB; }
+    tr.row-ok td { background: #F0FDF4; }
+    tr.row-null td { background: #F1F5F9; color: #64748B; }
+
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+    .b-ok { background: var(--green-bg); color: var(--green); border: 1px solid #A7F3D0; }
+    .b-err { background: var(--red-bg); color: var(--red); border: 1px solid #FECACA; }
+    .b-warn { background: var(--amber-bg); color: var(--amber); border: 1px solid #FDE68A; }
+    .b-info { background: var(--blue-bg); color: var(--blue); }
+    .b-purple { background: #F3E8FF; color: var(--fx-purple); }
+    .b-muted { background: #E2E8F0; color: #475569; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 999;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff; border-radius: 12px; max-width: 520px; width: 100%; padding: 20px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.25); border: 1px solid var(--border);
+    }
+
+    /* Official Printable Sheet (FORMATO REVISION EVIR) */
+    .print-sheet {
+      background: #fff; max-width: 850px; margin: 0 auto; padding: 26px 32px;
+      border: 1px solid #CBD5E1; box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+    }
+    .ps-hdr, .ps-tbl, .ps-obs { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    .ps-hdr td { border: 1.5px solid #0F172A; padding: 7px 11px; font-size: 12.5px; }
+    .ps-tbl th, .ps-tbl td { border: 1.5px solid #0F172A; padding: 6px 8px; font-size: 11.5px; position: static; }
+    .ps-tbl th { background: #F1F5F9; text-align: center; font-weight: 800; color: #0F172A; }
+    .ps-obs td { border: 1.5px solid #0F172A; padding: 9px 11px; vertical-align: top; }
+    .fx-print-logo { line-height: 1; text-align: center; }
+    .fx-print-logo .m { font-size: 32px; font-weight: 900; letter-spacing: -1.5px; }
+    .fx-print-logo .s { font-size: 15px; color: var(--fx-purple); letter-spacing: 1px; margin-left: 44px; margin-top: -3px; }
+
+    @media print {
+      body { background: #fff; }
+      .topbar, .nav-tabs, .no-print { display: none !important; }
+      .container { margin: 0; padding: 0; max-width: 100%; }
+      .tab-panel { display: none !important; }
+      #panel-acta { display: block !important; }
+      .print-sheet { border: none; box-shadow: none; padding: 0; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="fx-logo"><span class="fed">Fed</span><span class="ex">Ex</span></div>
+      <div class="brand-title">
+        <h1>SISTEMA DE AUDITORÍA, VIÁTICOS Y CONTROL EVIR — ESTACIÓN VAPA</h1>
+        <p id="subHeaderInfo">Motor Inteligente Multi-Día · Control Viáticos ≥200 km y Alarmas >400 km · BBDD Editable</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <label class="btn btn-orange" for="xlsxUpload">📂 Cargar EVIR (.xlsx / .csv Masivo o Diario)</label>
+      <input type="file" id="xlsxUpload" accept=".xlsx,.xls,.csv" multiple style="display:none" />
+      <button class="btn btn-outline" onclick="exportFullExcel()">📥 Exportar Excel (5 Pestañas)</button>
+      <button class="btn btn-outline" onclick="openTab('acta'); setTimeout(()=>window.print(), 180);">🖨️ Imprimir Acta EVIR</button>
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <button class="tab-btn active" id="btn-dash" onclick="openTab('dash')">📊 1. Dashboard & Auditoría</button>
+    <button class="tab-btn" id="btn-viaticos" onclick="openTab('viaticos')">💰 2. Viáticos ≥200km & Rango (<span id="badgeViaticos">0</span>)</button>
+    <button class="tab-btn" id="btn-raw" onclick="openTab('raw')">🧾 3. Tabla EVIR 12 Cols (<span id="badgeRaw">0</span>)</button>
+    <button class="tab-btn" id="btn-acta" onclick="openTab('acta')">📋 4. Acta Revisión EVIR (<span id="badgeActa">0</span>)</button>
+    <button class="tab-btn" id="btn-diario" onclick="openTab('diario')">👥 5. Matriz Diario (Dotación)</button>
+    <button class="tab-btn" id="btn-flota" onclick="openTab('flota')">🚚 6. Flota & Bitácora Patente</button>
+    <button class="tab-btn" id="btn-courier" onclick="openTab('courier')">🪪 7. Historial por Courier</button>
+    <button class="tab-btn" id="btn-bbdd" onclick="openTab('bbdd')">⚙️ 8. Mantenedor BBDD & Días</button>
+  </nav>
+
+  <main class="container">
+
+    <!-- BARRA DE CONTROL GLOBAL: FECHA ACTIVA + RANGO DESDE/HASTA + ELIMINAR DÍA -->
+    <div class="control-bar no-print">
+      <div class="filter-row">
+        <label style="font-weight:800; color:var(--fx-purple);">📅 DÍA ACTIVO:</label>
+        <select id="dateSelector" onchange="changeDate(this.value)" style="font-weight:800; border:2px solid var(--fx-purple);"></select>
+        <button class="btn btn-red btn-sm" onclick="deleteActiveDay()" title="Eliminar el día actualmente seleccionado">🗑️ Eliminar Día</button>
+
+        <span style="color:#CBD5E1; margin:0 4px;">|</span>
+
+        <label style="font-weight:800; color:var(--fx-purple);">📆 RANGO RESÚMENES:</label>
+        <input type="date" id="rangeFrom" onchange="applyDateRange()" title="Fecha Desde" />
+        <span style="font-weight:700;">a</span>
+        <input type="date" id="rangeTo" onchange="applyDateRange()" title="Fecha Hasta" />
+        <button class="btn btn-light btn-sm" onclick="setQuickRange(7)">7D</button>
+        <button class="btn btn-light btn-sm" onclick="setQuickRange(15)">15D</button>
+        <button class="btn btn-light btn-sm" onclick="setQuickRange(31)">Mes</button>
+        <button class="btn btn-light btn-sm" onclick="setQuickRange(9999)">Todo</button>
+
+        <span style="color:#CBD5E1; margin:0 4px;">|</span>
+
+        <label style="font-weight:700; color:var(--muted);">👤 MNG:</label>
+        <select id="mngSelector" onchange="renderEverything()">
+          <option value="ALL">Toda la Estación</option>
+          <option value="JC">Juan Carlos Leal (JC)</option>
+          <option value="FG">Francisco Gonzalez (FG)</option>
+        </select>
+      </div>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('xlsxUpload').click()">
+        ⚡ <strong>Arrastra archivo diario o masivo multi-día (<code>.xlsx</code> / <code>.csv</code>)</strong> — Separa fechas automáticamente
+      </div>
+    </div>
+
+    <!-- 1. DASHBOARD & TRIPS -->
+    <section class="tab-panel active" id="panel-dash">
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div id="dashViaticoAlarm"></div>
+      <div class="banner-shield" id="shieldBanner"></div>
+
+      <div class="charts-grid">
+        <div class="chart-box"><canvas id="chartMultiDay"></canvas></div>
+        <div class="chart-box"><canvas id="chartSpeedScatter"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Tramos Emparejados por Courier + Vehículo (ASN) — Jornada Activa</div>
+            <div style="font-size:11.5px; color:var(--muted);">Separa cambios de camión, detecta viáticos ≥200 km, alerta errores >400 km y permite editar odómetro en vivo.</div>
+          </div>
+          <div class="filter-row">
+            <select id="tripTypeFilter" onchange="renderTripsTable()">
+              <option value="ALL">Todos los tramos</option>
+              <option value="VIATICO">💰 ≥ 200 km (Viático / Alarma >400)</option>
+              <option value="ALERTS">⚠️ Solo con Errores / Alertas</option>
+              <option value="ASN">❌ Error ASN (VIR M)</option>
+              <option value="OD">🔢 Sin Odómetro / Error Digitación (>400 km)</option>
+              <option value="LATE">⏱️ Pre-Trip Tardío (>80 km/h)</option>
+              <option value="MECH">🔧 Falla Taller / Override</option>
+            </select>
+            <input type="text" id="tripSearch" placeholder="Buscar courier, ID, patente o ASN..." oninput="renderTripsTable()" style="width:210px;" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Courier</th>
+                <th>FedEx ID</th>
+                <th>Mng</th>
+                <th>ASN</th>
+                <th>Patente / Flota</th>
+                <th>Pre-Trip</th>
+                <th>Post-Trip</th>
+                <th>Hrs Ruta</th>
+                <th>OD Inicial</th>
+                <th>OD Final</th>
+                <th>Kms Reales</th>
+                <th>Vel. Media</th>
+                <th>Diagnóstico Auditoría / Viático</th>
+                <th>Acciones / Auto-Fix</th>
+              </tr>
+            </thead>
+            <tbody id="tripsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. VIATICOS (>=200 KM) & AUDITORÍA POR RANGO DE FECHAS -->
+    <section class="tab-panel" id="panel-viaticos">
+      <div class="card" style="background:linear-gradient(135deg,#F8FAFC,#EFF6FF); border-color:#BFDBFE;">
+        <div class="card-header" style="margin-bottom:0;">
+          <div>
+            <div class="card-title" style="font-size:15.5px;">💰 Control de Pago de Viáticos (>199 km / ≥200 km) y Auditoría por Rango de Fechas</div>
+            <div style="font-size:12px; color:var(--muted);">
+              Filtra cualquier periodo <strong>Desde / Hasta</strong>. Todo tramo o jornada <strong>≥ 200 km</strong> devenga viático. Si supera <strong>400 km</strong> se activa <strong>🚨 ALARMA DE ERROR ODÓMETRO</strong> para corregir en sistema o dejar <strong>NULO</strong> el pago.
+            </div>
+          </div>
+          <div class="filter-row">
+            <label style="font-weight:800; color:var(--fx-purple);">Desde:</label>
+            <input type="date" id="vRangeFrom" onchange="syncRangeInputs('v')" style="font-weight:700;" />
+            <label style="font-weight:800; color:var(--fx-purple);">Hasta:</label>
+            <input type="date" id="vRangeTo" onchange="syncRangeInputs('v')" style="font-weight:700;" />
+            <button class="btn btn-purple" onclick="exportViaticosExcel()">📥 Exportar Reporte Viáticos (.xlsx)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="viaticosKpis"></div>
+      <div id="viaticosAlarmBanner"></div>
+
+      <!-- TABLA DETALLE DE VIÁTICOS Y ALARMAS EN EL RANGO -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Detalle de Jornadas / Tramos para Pago de Viático en el Rango Seleccionado</div>
+            <div style="font-size:11.5px; color:var(--muted);">Puedes corregir el Odómetro/Kms directamente en el sistema, aprobar el pago o dejar el viático NULO en 1 clic.</div>
+          </div>
+          <div class="filter-row">
+            <select id="viaticoStatusFilter" onchange="renderViaticosTab()">
+              <option value="GE200">🎯 Todos ≥ 200 km (Paga Viático + Alarmas >400 km + Nulos)</option>
+              <option value="PAY">✅ Solo Viáticos Válidos a Pagar (200–400 km o Aprobados)</option>
+              <option value="ALARM">🚨 Solo Alarmas > 400 km / Error OD</option>
+              <option value="NULL">🚫 Solo Viáticos Anulados (NULOS)</option>
+              <option value="ALL">📋 Todos los registros del rango (incluye < 200 km)</option>
+            </select>
+            <select id="viaticoCourierFilter" onchange="renderViaticosTab()">
+              <option value="ALL">Todos los Couriers</option>
+            </select>
+            <input type="text" id="viaticoSearch" placeholder="Buscar nombre, ID, patente..." oninput="renderViaticosTab()" style="width:190px;" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Courier</th>
+                <th>FedEx ID</th>
+                <th>Mng</th>
+                <th>Patente (ASN)</th>
+                <th>Horario</th>
+                <th>OD Inicial</th>
+                <th>OD Final</th>
+                <th>Kms Sistema</th>
+                <th>Estado Viático (>199 km)</th>
+                <th>Acciones en Sistema (Corregir / Dejar Nulo)</th>
+              </tr>
+            </thead>
+            <tbody id="viaticosDetailBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RESUMEN CONSOLIDADO POR COURIER EN EL RANGO -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📊 Resumen Consolidado por Courier en el Rango Seleccionado</div>
+            <div style="font-size:11.5px; color:var(--muted);">Totales acumulados en el periodo seleccionado para control semanal, quincenal o mensual de viáticos y kilometraje.</div>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:380px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Courier</th>
+                <th>FedEx ID</th>
+                <th>Mng</th>
+                <th>Días en Ruta (Rango)</th>
+                <th>Kms Válidos Acumulados</th>
+                <th>✅ Viáticos a Pagar (≥200 km)</th>
+                <th>🚨 Alarmas >400 km Pendientes</th>
+                <th>🚫 Viáticos Anulados (Nulos)</th>
+                <th>Fechas con Viático Pagable</th>
+              </tr>
+            </thead>
+            <tbody id="viaticosSummaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. TABLA EVIR 12 COLUMNAS + RESCATE TALLER -->
+    <section class="tab-panel" id="panel-raw">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Tabla Estructurada EVIR (12 Columnas Clásicas + Alertas Mecánicas Rescatadas) — Día Activo</div>
+            <div style="font-size:11.5px; color:var(--muted);">Reemplaza el formateo manual en Excel y conserva Issue Group, Issue, Comentarios de Taller y Override Name.</div>
+          </div>
+          <input type="text" id="rawSearch" placeholder="Filtrar fila..." oninput="renderRawTable()" style="width:220px;" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Hora</th>
+                <th>Hrs Trab</th>
+                <th>ASN</th>
+                <th>Patente</th>
+                <th>Vehicle Type</th>
+                <th>Inspection Type</th>
+                <th>OD</th>
+                <th>Kms</th>
+                <th>FedEx ID</th>
+                <th>Courier</th>
+                <th>Detalle</th>
+                <th>Taller / Override (Cols J–R)</th>
+              </tr>
+            </thead>
+            <tbody id="rawBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ACTA OFICIAL FORMATO REVISION EVIR -->
+    <section class="tab-panel" id="panel-acta">
+      <div class="card no-print">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Selector de Hallazgos — FORMATO REVISIÓN EVIR</div>
+            <div style="font-size:11.5px; color:var(--muted);">Marca o edita las filas que pasarán al documento físico de firma por supervisor.</div>
+          </div>
+          <div class="filter-row">
+            <label style="font-weight:700;">Filtrar Firma:</label>
+            <select id="actaTeamFilter" onchange="filterActaTeam(this.value)">
+              <option value="ALL">Ambos Equipos (JC + FG)</option>
+              <option value="JC">Solo Equipo Juan Carlos Leal (JC)</option>
+              <option value="FG">Solo Equipo Francisco Gonzalez (FG)</option>
+            </select>
+            <label style="font-weight:700;">Revisor:</label>
+            <select id="actaRevSelect" onchange="syncActaPrint()">
+              <option value="AMBOS" selected>Francisco Gonzalez + Juan Carlos Leal</option>
+              <option value="JC">Juan Carlos Leal</option>
+              <option value="FG">Francisco Gonzalez</option>
+              <option value="OTRO">Otro</option>
+            </select>
+            <button class="btn btn-purple" onclick="window.print()">🖨️ Imprimir / Guardar PDF A4</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:60px;">Incluir</th>
+                <th>FedEx ID</th>
+                <th>Courier</th>
+                <th>Mng</th>
+                <th>Error Detectado (Editable para Impresión)</th>
+              </tr>
+            </thead>
+            <tbody id="actaSelectorBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="print-sheet">
+        <table class="ps-hdr">
+          <tr>
+            <td style="width:35%; text-align:center;">
+              <div class="fx-print-logo">
+                <div class="m"><span style="color:#4D148C;">Fed</span><span style="color:#FF6600;">Ex</span></div>
+                <div class="s">Express</div>
+              </div>
+            </td>
+            <td style="text-align:center; font-size:19px; font-weight:800; letter-spacing:1px;">REVISIÓN EVIR</td>
+          </tr>
+          <tr>
+            <td style="font-weight:700; background:#F8FAFC;">FECHA</td>
+            <td id="printFecha" style="font-weight:700; text-align:center;"></td>
+          </tr>
+          <tr>
+            <td style="font-weight:700; background:#F8FAFC;">REVISOR</td>
+            <td id="printRevisor" style="text-align:center; font-weight:600;"></td>
+          </tr>
+        </table>
+
+        <table class="ps-tbl">
+          <thead>
+            <tr>
+              <th style="width:6%;">N°</th>
+              <th style="width:14%;">FEDEX ID</th>
+              <th style="width:26%;">NOMBRE</th>
+              <th style="width:36%;">ERROR</th>
+              <th style="width:18%;">FIRMA</th>
+            </tr>
+          </thead>
+          <tbody id="printActaRows"></tbody>
+        </table>
+
+        <table class="ps-obs">
+          <tr>
+            <td>
+              <div style="font-weight:800; font-size:11.5px; margin-bottom:4px;">OBSERVACIONES:</div>
+              <textarea id="printObsText" rows="3" style="width:100%; border:none; resize:vertical; font-size:11.5px; outline:none;" placeholder="Observaciones operativas o mecánicas de la jornada..."></textarea>
+            </td>
+          </tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. MATRIZ DIARIO -->
+    <section class="tab-panel" id="panel-diario">
+      <div class="kpi-grid" id="diarioKpis"></div>
+      <div id="extraDriversAlert"></div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Matriz de Asistencia y Cumplimiento EVIR (Acotada al Rango de Fechas Seleccionado)</div>
+            <div style="font-size:11.5px; color:var(--muted);">Muestra solo las columnas dentro del rango <strong>Desde / Hasta</strong> para evitar saturación. Puedes editar cualquier celda (OK, VIR M, V, L, A, HANDLER).</div>
+          </div>
+          <div class="filter-row">
+            <span class="badge b-ok">ID = En Ruta OK</span>
+            <span class="badge b-err">VIR M = Error ASN</span>
+            <span class="badge b-warn">V = Vacaciones · L = Licencia · A = Ausente</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead id="diarioHead"></thead>
+            <tbody id="diarioBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. FLOTA & BITACORA POR PATENTE -->
+    <section class="tab-panel" id="panel-flota">
+      <div class="kpi-grid" id="flotaKpis"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🔎 Bitácora Histórica por Patente / ASN (En el Rango de Fechas Seleccionado)</div>
+            <div style="font-size:11.5px; color:var(--muted);">Audita la continuidad de odómetro entre días y todos los couriers que condujeron una unidad específica.</div>
+          </div>
+          <select id="vehHistorySelect" onchange="renderVehicleHistory()" style="font-weight:700; min-width:260px;"></select>
+        </div>
+        <div class="table-wrap" style="max-height:260px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Patente (ASN)</th>
+                <th>Courier</th>
+                <th>FedEx ID</th>
+                <th>Pre-Trip</th>
+                <th>Post-Trip</th>
+                <th>OD Inicial</th>
+                <th>OD Final</th>
+                <th>Kms</th>
+                <th>Alertas / Continuidad OD</th>
+              </tr>
+            </thead>
+            <tbody id="vehHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Estado Completo de Flota en la Fecha Activa</div>
+          <div class="filter-row">
+            <select id="flotaFilter" onchange="renderFlotaTable()">
+              <option value="ALL">Todas las unidades</option>
+              <option value="USED">🟢 En Uso Hoy</option>
+              <option value="UNUSED">⚪ Sin Usar Hoy</option>
+              <option value="SHARED">🔄 Compartidas (+1 Courier)</option>
+              <option value="VAPA">Solo Flota VAPA + Eléctricas</option>
+            </select>
+            <input type="text" id="flotaSearch" placeholder="Buscar patente o ASN..." oninput="renderFlotaTable()" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ASN</th>
+                <th>Patente</th>
+                <th>Flota</th>
+                <th>Carrocería</th>
+                <th>Estado Hoy</th>
+                <th>Conductores Asignados (Horario y Kms)</th>
+                <th>Kms Día</th>
+                <th>Último Odómetro</th>
+                <th>Novedades Taller</th>
+              </tr>
+            </thead>
+            <tbody id="flotaBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. HISTORIAL POR COURIER -->
+    <section class="tab-panel" id="panel-courier">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🪪 Historial por Conductor (Filtrado por Rango de Fechas Desde / Hasta)</div>
+            <div style="font-size:11.5px; color:var(--muted);">Consulta tramos, patentes utilizadas, viáticos ≥200 km y reincidencias del colaborador en el rango activo.</div>
+          </div>
+          <select id="courierHistorySelect" onchange="renderCourierHistory()" style="font-weight:700; min-width:280px;"></select>
+        </div>
+        <div class="kpi-grid" id="courierIndivKpis" style="margin-top:8px;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Courier</th>
+                <th>ASN</th>
+                <th>Patente</th>
+                <th>Hora Pre</th>
+                <th>Hora Post</th>
+                <th>Hrs Ruta</th>
+                <th>OD Inicial</th>
+                <th>OD Final</th>
+                <th>Kms</th>
+                <th>Viático / Hallazgos</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="courierHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. MANTENEDOR BBDD COMPLETO (COURIERS, VACACIONES/LICENCIA/AUSENCIA, VEHÍCULOS Y DÍAS) -->
+    <section class="tab-panel" id="panel-bbdd">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap:14px;">
+
+        <!-- FORMULARIO COURIER + ESTADO ASISTENCIA -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">👤 Agregar / Editar Colaborador y Estado (Vacaciones, Licencia, Ausencia)</div>
+              <div style="font-size:11.5px; color:var(--muted);">Haz clic en "Editar" en la tabla inferior o ingresa un ID para crear/actualizar.</div>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <div>
+              <label style="font-size:11px; font-weight:700;">FedEx ID:</label>
+              <input type="number" id="inCId" placeholder="Ej. 4273714" style="width:100%;" />
+            </div>
+            <div>
+              <label style="font-size:11px; font-weight:700;">Nombre Completo:</label>
+              <input type="text" id="inCName" placeholder="Ej. POBLETE ANDRES" style="width:100%;" />
+            </div>
+            <div>
+              <label style="font-size:11px; font-weight:700;">Manager:</label>
+              <select id="inCMng" style="width:100%;">
+                <option value="JC">JC (Juan Carlos Leal)</option>
+                <option value="FG">FG (Francisco Gonzalez)</option>
+                <option value="S/A">S/A (Sin Asignar)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px; font-weight:700;">Rol en Matriz Diario:</label>
+              <select id="inCDiario" style="width:100%;">
+                <option value="1">Titular en Matriz Diario</option>
+                <option value="0">Solo BBDD General / Handler</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px; font-weight:700;">Estado Asistencia (V / L / A / Ruta):</label>
+              <select id="inCStatus" style="width:100%; font-weight:700;">
+                <option value="ACTIVO">🟢 ACTIVO (En Ruta Normal)</option>
+                <option value="V">🏖️ V — Vacaciones</option>
+                <option value="L">🏥 L — Licencia Médica</option>
+                <option value="A">❌ A — Ausente / Permiso</option>
+                <option value="HANDLER">📦 HANDLER (Bodega)</option>
+                <option value="sin salida">⏸️ sin salida</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px; font-weight:700;">Aplicar Estado a:</label>
+              <select id="inCStatusScope" style="width:100%;">
+                <option value="ACTIVE_DAY">Solo Fecha Activa</option>
+                <option value="RANGE">Todo el Rango Seleccionado (Desde–Hasta)</option>
+                <option value="DEFAULT">Estado Base Permanente + Fecha Activa</option>
+              </select>
+            </div>
+          </div>
+          <div class="filter-row">
+            <button class="btn btn-purple" onclick="saveCourier()">💾 Guardar / Actualizar Colaborador</button>
+            <button class="btn btn-light" onclick="clearCourierForm()">🧹 Limpiar Formulario</button>
+          </div>
+        </div>
+
+        <!-- FORMULARIO VEHÍCULO + RESPALDO -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">🚚 Agregar / Editar Vehículo en BBDD</div></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <input type="number" id="inVAsn" placeholder="ASN / Vehicle Number (ej. 957952)" />
+            <input type="text" id="inVPat" placeholder="Patente (ej. LGHS-81)" />
+            <input type="text" id="inVFlota" placeholder="Flota (VAPA, ELECTRICA V...)" value="VAPA" />
+            <input type="text" id="inVBody" placeholder="Carrocería (VITO, CAMION...)" />
+          </div>
+          <div class="filter-row" style="margin-bottom:14px;">
+            <button class="btn btn-purple" onclick="saveVehicle()">💾 Guardar Vehículo</button>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
+          <div class="card-title" style="margin-bottom:6px;">🔄 Sincronización & Respaldo Completo (.json)</div>
+          <p style="font-size:11.5px; color:var(--muted); margin-bottom:10px;">Incluye colaboradores, estados V/L/A, vehículos, jornadas cargadas y correcciones de viáticos.</p>
+          <div class="filter-row">
+            <button class="btn btn-purple" onclick="exportJsonBackup()">📤 Descargar Respaldo (.json)</button>
+            <label class="btn btn-light" for="jsonRestore">📥 Restaurar (.json)</label>
+            <input type="file" id="jsonRestore" accept=".json" style="display:none" onchange="importJsonBackup(event)" />
+            <button class="btn btn-light" onclick="factoryReset()">↺ Restaurar Datos de Fábrica</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GESTOR DE DÍAS CARGADOS EN SISTEMA -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📅 Gestor de Días Cargados en Sistema (Eliminar Días con Error)</div>
+            <div style="font-size:11.5px; color:var(--muted);">Revisa todas las fechas almacenadas en la base de datos y elimina cualquier día cargado por error.</div>
+          </div>
+          <div class="filter-row">
+            <button class="btn btn-red btn-sm" onclick="deleteDaysOutOfRange()">🗑️ Eliminar Días Fuera del Rango Actual</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:240px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Eventos EVIR</th>
+                <th>Couriers en Ruta</th>
+                <th>Tramos</th>
+                <th>Kms Totales</th>
+                <th>Viáticos ≥200 km</th>
+                <th>Alarmas >400 km</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="bbddDaysBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TABLA MANTENEDOR DE COLABORADORES (EDITAR, CAMBIAR ESTADO V/L/A Y ELIMINAR) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">👥 Nómina Completa de Colaboradores en BBDD (<span id="countCouriersBbdd">0</span>)</div>
+            <div style="font-size:11.5px; color:var(--muted);">Cambia rápido entre En Ruta, Vacaciones (V), Licencia (L) o Ausente (A), edita datos o elimina un courier.</div>
+          </div>
+          <div class="filter-row">
+            <select id="bbddCourierFilter" onchange="renderBbddTables()">
+              <option value="ALL">Todos los Colaboradores</option>
+              <option value="DIARIO">Solo Titulares Matriz Diario</option>
+              <option value="EXTRA">Solo BBDD General / Handlers</option>
+              <option value="VLA">Solo en Vacaciones / Licencia / Ausente Hoy</option>
+            </select>
+            <input type="text" id="bbddCourierSearch" placeholder="Buscar courier o ID..." oninput="renderBbddTables()" style="width:220px;" />
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:420px;">
+          <table>
+            <thead>
+              <tr>
+                <th>N° Diario</th>
+                <th>FedEx ID</th>
+                <th>Nombre Colaborador</th>
+                <th>Manager</th>
+                <th>Rol</th>
+                <th>Estado en Fecha Activa</th>
+                <th>Aplicar V/L/A en Rango</th>
+                <th>Acciones (Editar / Eliminar)</th>
+              </tr>
+            </thead>
+            <tbody id="bbddCouriersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL DE CORRECCIÓN DE ODÓMETRO / KILOMETRAJE Y VIÁTICO -->
+  <div class="modal-backdrop" id="odModal">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div class="card-title" style="font-size:15px;">✏️ Corregir Kilometraje / Odómetro y Estado de Viático</div>
+        <button class="btn btn-light btn-sm" onclick="closeOdModal()">✕</button>
+      </div>
+      <div id="odModalInfo" style="background:#F8FAFC; padding:10px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px; font-size:12px;"></div>
+      <input type="hidden" id="modDate" />
+      <input type="hidden" id="modFedexId" />
+      <input type="hidden" id="modAsn" />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+        <div>
+          <label style="font-size:11px; font-weight:700;">OD Inicial (Pre-Trip):</label>
+          <input type="number" id="modOdStart" style="width:100%;" oninput="previewModalKms()" />
+        </div>
+        <div>
+          <label style="font-size:11px; font-weight:700;">OD Final (Post-Trip):</label>
+          <input type="number" id="modOdEnd" style="width:100%;" oninput="previewModalKms()" />
+        </div>
+        <div>
+          <label style="font-size:11px; font-weight:700;">Kms Resultantes / Manual:</label>
+          <input type="number" id="modKms" style="width:100%; font-weight:800;" />
+        </div>
+        <div>
+          <label style="font-size:11px; font-weight:700;">Decisión Pago Viático:</label>
+          <select id="modViaticoState" style="width:100%; font-weight:700;">
+            <option value="AUTO">Automático según Kms (≥200 km)</option>
+            <option value="APPROVED">✅ APROBADO (Pagar Viático)</option>
+            <option value="NULL">🚫 NULO (No Pagar Viático)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:11px; font-weight:700;">Motivo / Nota de Auditoría:</label>
+        <input type="text" id="modNote" placeholder="Ej. Error digitación courier en Pre-trip, corregido según bitácora..." style="width:100%;" />
+      </div>
+      <div style="display:flex; justify-content:space-between; gap:8px;">
+        <button class="btn btn-red" onclick="setModalNullDirect()">🚫 Dejar Viático NULO (0 km)</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-light" onclick="closeOdModal()">Cancelar</button>
+          <button class="btn btn-purple" onclick="saveOdModal()">💾 Guardar Corrección</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ============================================================================
+// 1. DATOS MAESTROS REALES ESTACIÓN VAPA (BBDD + DIARIO + 5 JORNADAS SEMILLA)
+// ============================================================================
+const SEED_COURIERS = {
+  4315829:{name:"ARAVENA WILLIAMS",mng:"JC",diario:1,hist:{"2026-10-19":"4315829","2026-10-20":"4315829","2026-10-21":"4315829"}},
+  3635697:{name:"AZUA IGNACIO",mng:"JC",diario:2,hist:{"2026-10-19":"3635697","2026-10-20":"3635697","2026-10-21":"3635697"}},
+  4279994:{name:"BENITEZ CARLOS",mng:"JC",diario:3,hist:{"2026-10-19":"4279994","2026-10-20":"4279994","2026-10-21":"4279994"}},
+  6067748:{name:"CARTAGENA BAIRON",mng:"JC",diario:4,hist:{"2026-10-19":"6067748","2026-10-20":"6067748","2026-10-21":"6067748"}},
+  4619213:{name:"DURAN ALEX",mng:"JC",diario:5,hist:{"2026-10-19":"4619213","2026-10-20":"4619213","2026-10-21":"4619213"}},
+  3635949:{name:"GONZALEZ CARLOS",mng:"JC",diario:6,hist:{"2026-10-19":"3635949","2026-10-20":"VIR M","2026-10-21":"3635949"}},
+  4211394:{name:"GRAU IVAR",mng:"JC",diario:7,hist:{"2026-10-19":"4211394","2026-10-20":"4211394","2026-10-21":"4211394"}},
+  3635830:{name:"MORALES ALEXIS",mng:"JC",diario:8,hist:{"2026-10-19":"3635830","2026-10-20":"3635830","2026-10-21":"3635830"}},
+  5485577:{name:"OLIVA JONATHAN",mng:"JC",diario:9,hist:{"2026-10-19":"HANDLER","2026-10-20":"HANDLER","2026-10-21":"HANDLER"}},
+  3635847:{name:"ORELLANA CRISTIAN",mng:"JC",diario:10,hist:{"2026-10-19":"3635847","2026-10-20":"3635847","2026-10-21":"3635847"}},
+  3635956:{name:"SOTO JUAN",mng:"JC",diario:11,hist:{"2026-10-19":"3635956","2026-10-20":"VIR M","2026-10-21":"3635956"}},
+  3890427:{name:"BRIAN TAPIA",mng:"JC",diario:12,hist:{"2026-10-19":"3890427","2026-10-20":"3890427","2026-10-21":"3890427"}},
+  4396439:{name:"GARCIA RODRIGO",mng:"FG",diario:13,hist:{"2026-10-19":"4396439","2026-10-20":"4396439","2026-10-21":"4396439"}},
+  4393060:{name:"OLATE JEAN",mng:"FG",diario:14,hist:{"2026-10-19":"4393060","2026-10-20":"4393060","2026-10-21":"4393060"}},
+  4285050:{name:"SEPULVEDA MICHAEL",mng:"FG",diario:15,hist:{"2026-10-19":"4285050","2026-10-20":"4285050","2026-10-21":"4285050"}},
+  3635722:{name:"ANDRES BUSTAMANTE",mng:"FG",diario:16,hist:{"2026-10-19":"3635722","2026-10-20":"3635722","2026-10-21":"3635722"}},
+  945447:{name:"MARIO DUARTE",mng:"FG",diario:17,hist:{"2026-10-19":"945447","2026-10-20":"945447","2026-10-21":"945447"}},
+  3635943:{name:"QUESNY F. CHERENFANT",mng:"FG",diario:18,hist:{"2026-10-19":"3635943","2026-10-20":"3635943","2026-10-21":"3635943"}},
+  3635910:{name:"DIEGO SILVERA",mng:"FG",diario:19,hist:{"2026-10-19":"L","2026-10-20":"L","2026-10-21":"L"}},
+  4273766:{name:"MATIAS DELBEL",mng:"FG",diario:20,hist:{"2026-10-19":"4273766","2026-10-20":"4273766","2026-10-21":"4273766"}},
+  3635779:{name:"CLAUDIO GONZALEZ",mng:"FG",diario:21,hist:{"2026-10-19":"3635779","2026-10-20":"3635779","2026-10-21":"3635779"}},
+  6067729:{name:"DIEGO MUÑOZ",mng:"FG",diario:22,hist:{"2026-10-19":"6067729","2026-10-20":"6067729","2026-10-21":"6067729"}},
+  4152331:{name:"FEDERICO ARANEDA",mng:"FG",diario:23,hist:{"2026-10-19":"4152331","2026-10-20":"4152331","2026-10-21":"4152331"}},
+  3836119:{name:"SALVADOR FREZ",mng:"FG",diario:24,hist:{"2026-10-19":"3836119","2026-10-20":"3836119","2026-10-21":"3836119"}},
+  4235632:{name:"PABLO ARROYO",mng:"FG",diario:25,hist:{"2026-10-19":"sin salida","2026-10-20":"sin salida","2026-10-21":"sin salida"}},
+  5465209:{name:"EDINSON AMPUERO",mng:"FG",diario:26,hist:{"2026-10-19":"sin salida","2026-10-20":"sin salida","2026-10-21":"sin salida"}},
+  6042231:{name:"GONZALO ROJAS",mng:"FG",diario:27,hist:{"2026-10-19":"6042231","2026-10-20":"VIR M","2026-10-21":"6042231"}},
+  4031455:{name:"PATRICIA SERRANO",mng:"FG",diario:28,hist:{"2026-10-19":"V","2026-10-20":"V","2026-10-21":"V"}},
+  4281191:{name:"CARROZA JUAN",mng:"JC",diario:29,hist:{"2026-10-19":"A","2026-10-20":"A","2026-10-21":"A"}},
+  4031450:{name:"SOTO BRIAN",mng:"JC",diario:30,hist:{"2026-10-19":"A","2026-10-20":"A","2026-10-21":"A"}},
+  9440197:{name:"MARCELO DIAZ",mng:"JC",diario:31,hist:{"2026-10-19":"A","2026-10-20":"A","2026-10-21":"A"}},
+  3635905:{name:"SOTO RENE",mng:"JC",diario:32,hist:{"2026-10-19":"A","2026-10-20":"A","2026-10-21":"A"}},
+  3636545:{name:"LUIS LARA",mng:"FG",diario:33,hist:{"2026-10-19":"A","2026-10-20":"A","2026-10-21":"A"}},
+  3636443:{name:"JEFF FARIAS",mng:"FG",diario:34,hist:{"2026-10-19":"A","2026-10-20":"A","2026-10-21":"A"}},
+  9779545:{name:"ENZO LAGUNA",mng:"S/A",diario:35,hist:{"2026-10-19":"A","2026-10-20":"A","2026-10-21":"A"}},
+  9779548:{name:"VICTOR LARRAGUIBEL",mng:"S/A",diario:36,hist:{"2026-10-19":"A","2026-10-20":"A","2026-10-21":"A"}},
+  4273714:{name:"POBLETE ANDRES",mng:"JC",diario:0,hist:{}},
+  6126210:{name:"ALVAREZ DIEGO",mng:"JC",diario:0,hist:{}},
+  4281161:{name:"BAÑADOS JOSE",mng:"JC",diario:0,hist:{}},
+  6219747:{name:"BASTIAS MARCELO",mng:"JC",diario:0,hist:{}},
+  4396772:{name:"GOMEZ ANDERSON",mng:"JC",diario:0,hist:{}},
+  3630691:{name:"LEAL OLIVARES JUAN CARLOS",mng:"JC",diario:0,hist:{}},
+  6041910:{name:"LONCON ESTEBAN",mng:"JC",diario:0,hist:{}},
+  6320551:{name:"MANRIQUEZ MAURO",mng:"JC",diario:0,hist:{}},
+  3636580:{name:"MONDACA BRIAN",mng:"JC",diario:0,hist:{}},
+  3636958:{name:"PETIT-PHART . MAURICE",mng:"JC",diario:0,hist:{}},
+  3636658:{name:"PINILLA ALEJANDRO",mng:"JC",diario:0,hist:{}},
+  6865554:{name:"PIÑONES MIGUEL",mng:"JC",diario:0,hist:{}},
+  3636814:{name:"VASQUEZ LUIS",mng:"JC",diario:0,hist:{}},
+  8929977:{name:"VERDIGO FERMIN",mng:"JC",diario:0,hist:{}},
+  3636848:{name:"VERGARA LEANDRO",mng:"JC",diario:0,hist:{}},
+  6070971:{name:"VILLIVAR EUGENIO",mng:"JC",diario:0,hist:{}},
+  5405113:{name:"ZAPATA HUMBERTO",mng:"JC",diario:0,hist:{}},
+  6101436:{name:"ANGELO URRA",mng:"S/A",diario:0,hist:{}},
+  3636151:{name:"JUAN LUZORO",mng:"S/A",diario:0,hist:{}},
+  5618636:{name:"CAMILO CRUZ",mng:"FG",diario:0,hist:{}},
+  6753631:{name:"DANIEL IBAÑEZ",mng:"S/A",diario:0,hist:{}},
+  5710643:{name:"ENOR CAICEDO",mng:"S/A",diario:0,hist:{}},
+  6269972:{name:"JULIO LOBOS",mng:"S/A",diario:0,hist:{}},
+  8932647:{name:"JACOB CABRERA",mng:"S/A",diario:0,hist:{}},
+  9601562:{name:"YEISON GONZALEZ",mng:"S/A",diario:0,hist:{}},
+  9716646:{name:"WILLIAMS PIÑA",mng:"S/A",diario:0,hist:{}}
+};
+
+const SEED_VEHICLES = {
+  811977:{patente:"DCCK-45",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:184372},
+  812143:{patente:"HVJB-38",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:257368},
+  812172:{patente:"HZYG-68",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:155677},
+  957742:{patente:"LBDV-61",flota:"VAPA",body:"",refOd:155298},
+  957943:{patente:"LDCR-62",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:196333},
+  957946:{patente:"LDCR-56",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:196503},
+  957947:{patente:"LJVD-86",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:261810},
+  957951:{patente:"LJVD-87",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:197811},
+  957954:{patente:"LJVD-88",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:152711},
+  957956:{patente:"LGHS-80",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:0},
+  957969:{patente:"LDCR-93",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:134687},
+  958027:{patente:"KKYK-44",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:177813},
+  958036:{patente:"KPFK-44",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:295494},
+  958447:{patente:"LTJD-50",flota:"VAPA",body:"",refOd:169100},
+  960695:{patente:"RTXV-65",flota:"VAPA",body:"",refOd:114517},
+  960699:{patente:"RTXV-70",flota:"VAPA",body:"",refOd:102536},
+  960709:{patente:"RWSX-78",flota:"VAPA",body:"",refOd:145121},
+  960710:{patente:"RTXV-67",flota:"VAPA",body:"",refOd:175226},
+  960714:{patente:"RWSX-89",flota:"VAPA",body:"",refOd:123367},
+  960719:{patente:"RWSX-91",flota:"VAPA",body:"",refOd:142274},
+  960805:{patente:"TCXS-35",flota:"VAPA",body:"",refOd:58179},
+  960816:{patente:"TBJS-63",flota:"VAPA",body:"",refOd:59680},
+  811975:{patente:"DCCK-43",flota:"STGO ENTR",body:"",refOd:0},
+  812034:{patente:"DFCF-74",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:0},
+  812068:{patente:"FHJB-38",flota:"VAPA",body:"VITO",refOd:0},
+  812106:{patente:"HKRS-21",flota:"VAPA",body:"VITO",refOd:0},
+  812110:{patente:"HKRS-25",flota:"VAPA",body:"VITO",refOd:0},
+  812111:{patente:"HKRS-26",flota:"STGO ENTR",body:"VITO",refOd:0},
+  812112:{patente:"HKRS-27",flota:"VAPA",body:"VITO",refOd:0},
+  812115:{patente:"HKRS-35",flota:"STGO ENTR",body:"VITO",refOd:0},
+  812119:{patente:"HKRS-39",flota:"STGO ENTR",body:"VITO",refOd:0},
+  812122:{patente:"HKSD-85",flota:"VAPA",body:"",refOd:0},
+  812166:{patente:"HZYG-62",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:177233},
+  957752:{patente:"KZGK-37",flota:"VAPA",body:"",refOd:0},
+  957748:{patente:"LBCH-17",flota:"VAPA",body:"",refOd:194768},
+  957743:{patente:"LBDV-62",flota:"VAPA",body:"",refOd:209437},
+  957745:{patente:"LBDV-64",flota:"VAPA",body:"",refOd:0},
+  957747:{patente:"LBDV-65",flota:"STGO",body:"",refOd:176994},
+  957942:{patente:"LDCR-61",flota:"SIN PATENTE",body:"",refOd:0},
+  957963:{patente:"LGHS-79",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:184554},
+  957952:{patente:"LGHS-81",flota:"VAPA",body:"CAMION C/ PLATAFORMA",refOd:157372},
+  960718:{patente:"RWSX-90",flota:"STGO TALLER",body:"",refOd:0},
+  960812:{patente:"TCXS-59",flota:"VAPA",body:"",refOd:0},
+  812104:{patente:"HHHR-36",flota:"VAPA",body:"",refOd:234446},
+  963175:{patente:"VSZG-39",flota:"ELECTRICA V",body:"",refOd:0},
+  963170:{patente:"VSZH-35",flota:"ELECTRICA V",body:"",refOd:296},
+  963174:{patente:"VSZP-30",flota:"ELECTRICA V",body:"",refOd:0},
+  963172:{patente:"VSZP-83",flota:"ELECTRICA V",body:"",refOd:630},
+  963173:{patente:"VSZW-81",flota:"ELECTRICA V",body:"",refOd:1914},
+  963171:{patente:"VSZX-14",flota:"ELECTRICA V",body:"",refOd:0},
+  963201:{patente:"VWYG-20",flota:"ELECTRICA S",body:"",refOd:2555},
+  963213:{patente:"VWYG-21",flota:"ELECTRICA S",body:"",refOd:1357},
+  812075:{patente:"FHJC-11",flota:"VAPA",body:"VITO",refOd:0}
+};
+
+const SEED_DAYS = {
+  "2026-09-05":[
+    ["2026-09-05 08:07:45",960719,"10_20","Pre-trip",136530,3635722,"","","",""],
+    ["2026-09-05 09:43:09",960719,"10_20","Post-trip",136566,3635722,"","","",""],
+    ["2026-09-05 07:49:48",960709,"10_20","Pre-trip",138602,6067729,"","","",""],
+    ["2026-09-05 08:05:36",957748,"10_20","Pre-trip",194719,3635949,"","","",""],
+    ["2026-09-05 10:44:35",957748,"10_20","Post-trip",194768,3635949,"","","",""],
+    ["2026-09-05 08:17:45",957743,"10_20","Pre-trip",208398,4211394,"","","",""],
+    ["2026-09-05 12:19:49",957743,"10_20","Post-trip",208549,4211394,"","","",""],
+    ["2026-09-05 07:25:37",960714,"10_20","Pre-trip",117491,4393060,"","","",""],
+    ["2026-09-05 09:48:01",960714,"10_20","Post-trip",117541,4393060,"","","",""]
+  ],
+  "2026-10-19":[
+    ["2026-10-19 07:24:58",960719,"10_20","Pre-trip",141739,3635722,"","","",""],
+    ["2026-10-19 16:43:55",960719,"10_20","Post-trip",141922,3635722,"","","",""],
+    ["2026-10-19 07:10:51",957969,"25_30_40_50_60","Pre-trip",134303,4315829,"","","",""],
+    ["2026-10-19 16:22:51",957969,"25_30_40_50_60","Post-trip",134426,4315829,"","","",""],
+    ["2026-10-19 06:16:53",812143,"25_30_40_50_60","Pre-trip",257034,3635697,"","","",""],
+    ["2026-10-19 15:40:11",812143,"25_30_40_50_60","Post-trip",257205,3635697,"","","",""],
+    ["2026-10-19 07:35:51",957954,"25_30_40_50_60","Pre-trip",152282,4279994,"","","",""],
+    ["2026-10-19 17:45:47",957954,"25_30_40_50_60","Post-trip",152426,4279994,"","","",""],
+    ["2026-10-19 06:31:09",958036,"25_30_40_50_60","Pre-trip",295001,3890427,"","","",""],
+    ["2026-10-19 15:18:55",958036,"25_30_40_50_60","Post-trip",295159,3890427,"","","",""],
+    ["2026-10-19 09:25:32",957951,"25_30_40_50_60","Pre-trip",197530,6067748,"","","",""],
+    ["2026-10-19 15:25:15",957963,"25_30_40_50_60","Pre-trip",184243,6067748,"","","",""],
+    ["2026-10-19 15:48:02",957963,"25_30_40_50_60","Post-trip",184310,6067748,"","","",""],
+    ["2026-10-19 09:30:43",960816,"10_20","Pre-trip",59650,3635779,"","","",""],
+    ["2026-10-19 09:43:56",960816,"10_20","Post-trip",59680,3635779,"","","",""],
+    ["2026-10-19 07:43:39",960709,"10_20","Pre-trip",144427,6067729,"","","",""],
+    ["2026-10-19 15:17:14",960709,"10_20","Post-trip",144649,6067729,"","","",""],
+    ["2026-10-19 06:36:16",957947,"25_30_40_50_60","Pre-trip",261405,4619213,"","","",""],
+    ["2026-10-19 15:46:59",957947,"25_30_40_50_60","Post-trip",261536,4619213,"","","",""],
+    ["2026-10-19 06:43:47",812166,"25_30_40_50_60","Pre-trip",176809,4152331,"","","",""],
+    ["2026-10-19 14:28:05",812166,"25_30_40_50_60","Post-trip",176896,4152331,"","","",""],
+    ["2026-10-19 08:14:42",958447,"10_20","Pre-trip",168739,4396439,"","","",""],
+    ["2026-10-19 17:14:24",958447,"10_20","Post-trip",168920,4396439,"","","",""],
+    ["2026-10-19 06:51:32",957943,"25_30_40_50_60","Pre-trip",196002,3635949,"","","",""],
+    ["2026-10-19 17:33:43",957943,"25_30_40_50_60","Post-trip",196122,3635949,"","","",""],
+    ["2026-10-19 09:01:18",960714,"10_20","Pre-trip",122827,6042231,"","","",""],
+    ["2026-10-19 16:17:41",960714,"10_20","Post-trip",123000,6042231,"","","",""],
+    ["2026-10-19 07:18:41",812172,"25_30_40_50_60","Pre-trip",null,4211394,"","","",""],
+    ["2026-10-19 10:28:29",812172,"25_30_40_50_60","Post-trip",155053,4211394,"","","",""],
+    ["2026-10-19 11:07:12",812172,"25_30_40_50_60","Pre-trip",155053,4211394,"","","",""],
+    ["2026-10-19 16:40:01",812172,"25_30_40_50_60","Post-trip",155178,4211394,"","","",""],
+    ["2026-10-19 08:38:47",960699,"10_20","Pre-trip",102056,945447,"","","",""],
+    ["2026-10-19 17:45:12",960699,"10_20","Post-trip",102212,945447,"","","",""],
+    ["2026-10-19 13:04:27",960695,"10_20","Pre-trip",113849,4273766,"","","",""],
+    ["2026-10-19 13:04:43",960695,"10_20","Pre-trip",113849,4273766,"","","",""],
+    ["2026-10-19 16:29:30",960695,"10_20","Post-trip",114075,4273766,"","","",""],
+    ["2026-10-19 07:06:31",957952,"25_30_40_50_60","Pre-trip",157094,3635830,"","","",""],
+    ["2026-10-19 16:39:31",957952,"25_30_40_50_60","Post-trip",157190,3635830,"","","",""],
+    ["2026-10-19 06:21:39",957946,"25_30_40_50_60","Pre-trip",196122,4393060,"","","",""],
+    ["2026-10-19 15:47:01",957946,"25_30_40_50_60","Post-trip",196220,4393060,"","","",""],
+    ["2026-10-19 08:34:23",812104,"25_30_40_50_60","Pre-trip",234050,3635847,"","","",""],
+    ["2026-10-19 12:23:37",812104,"25_30_40_50_60","Post-trip",234092,3635847,"","","",""],
+    ["2026-10-19 12:24:49",963172,"10_20","Pre-trip",549,3635847,"","","",""],
+    ["2026-10-19 15:54:54",963172,"10_20","Post-trip",630,3635847,"","","",""],
+    ["2026-10-19 06:51:53",811977,"25_30_40_50_60","Pre-trip",184302,4273714,"","","",""],
+    ["2026-10-19 12:32:08",811977,"25_30_40_50_60","Post-trip",184372,4273714,"","","",""],
+    ["2026-10-19 16:11:07",958027,"25_30_40_50_60","Pre-trip",177335,4273714,"","","",""],
+    ["2026-10-19 17:16:23",958027,"25_30_40_50_60","Post-trip",177410,4273714,"","","",""],
+    ["2026-10-19 10:21:17",957743,"10_20","Pre-trip",209274,3635943,"","","",""],
+    ["2026-10-19 15:17:29",957743,"10_20","Post-trip",209437,3635943,"","","",""],
+    ["2026-10-19 06:42:28",960710,"10_20","Pre-trip",174402,3836119,"","","",""],
+    ["2026-10-19 15:37:59",960710,"10_20","Post-trip",174617,3836119,"","","",""],
+    ["2026-10-19 05:12:20",957742,"10_20","Pre-trip",155007,4285050,"","","",""],
+    ["2026-10-19 10:47:36",957742,"10_20","Post-trip",155048,4285050,"","","",""],
+    ["2026-10-19 10:49:02",960805,"10_20","Pre-trip",57769,4285050,"","","",""],
+    ["2026-10-19 14:52:56",960805,"10_20","Post-trip",57808,4285050,"","","",""],
+    ["2026-10-19 14:36:13",963201,"10_20","Pre-trip",2401,3635956,"","","",""],
+    ["2026-10-19 14:38:30",963201,"10_20","Post-trip",2475,3635956,"","","",""],
+    ["2026-10-19 10:07:10",9632131,"10_20","Pre-trip",1301,3635779,"","","",""],
+    ["2026-10-19 15:27:17",9632131,"10_20","Post-trip",1357,3635779,"","","",""]
+  ],
+  "2026-10-20":[
+    ["2026-10-20 06:06:19",812143,"25_30_40_50_60","Pre-trip",257205,3635697,"","","",""],
+    ["2026-10-20 15:17:55",812143,"25_30_40_50_60","Post-trip",257368,3635697,"","","",""],
+    ["2026-10-20 06:36:44",960719,"10_20","Pre-trip",141922,3635722,"","","",""],
+    ["2026-10-20 16:29:23",960719,"10_20","Post-trip",142088,3635722,"","","",""],
+    ["2026-10-20 13:42:22",963173,"10_20","Pre-trip",1667,3635779,"","","",""],
+    ["2026-10-20 14:39:28",963173,"10_20","Post-trip",1746,3635779,"","","",""],
+    ["2026-10-20 07:05:55",957952,"25_30_40_50_60","Pre-trip",157190,3635830,"","","",""],
+    ["2026-10-20 16:41:49",957952,"25_30_40_50_60","Post-trip",157276,3635830,"","","",""],
+    ["2026-10-20 08:52:57",957951,"25_30_40_50_60","Pre-trip",197530,3635847,"","","",""],
+    ["2026-10-20 17:45:11",957951,"25_30_40_50_60","Post-trip",197743,3635847,"","","",""],
+    ["2026-10-20 07:56:33",960714,"10_20","Pre-trip",122999,3635943,"","","",""],
+    ["2026-10-20 16:15:49",960714,"10_20","Post-trip",123160,3635943,"","","",""],
+    ["2026-10-20 06:51:33",960710,"10_20","Pre-trip",174618,3836119,"","","",""],
+    ["2026-10-20 15:47:43",960710,"10_20","Post-trip",174908,3836119,"","","",""],
+    ["2026-10-20 06:26:24",958036,"25_30_40_50_60","Pre-trip",295159,3890427,"","","",""],
+    ["2026-10-20 15:32:40",958036,"25_30_40_50_60","Post-trip",295323,3890427,"","","",""],
+    ["2026-10-20 06:54:02",812166,"25_30_40_50_60","Pre-trip",176896,4152331,"","","",""],
+    ["2026-10-20 15:07:13",812166,"25_30_40_50_60","Post-trip",177066,4152331,"","","",""],
+    ["2026-10-20 07:22:10",812172,"25_30_40_50_60","Pre-trip",155179,4211394,"","","",""],
+    ["2026-10-20 09:33:19",812172,"25_30_40_50_60","Post-trip",155212,4211394,"","","",""],
+    ["2026-10-20 10:29:47",812172,"25_30_40_50_60","Pre-trip",155212,4211394,"","","",""],
+    ["2026-10-20 16:25:31",812172,"25_30_40_50_60","Post-trip",155371,4211394,"","","",""],
+    ["2026-10-20 06:41:24",958027,"25_30_40_50_60","Pre-trip",177410,4273714,"","","",""],
+    ["2026-10-20 16:56:43",958027,"25_30_40_50_60","Post-trip",177564,4273714,"","","",""],
+    ["2026-10-20 07:53:03",960695,"10_20","Pre-trip",114075,4273766,"","","",""],
+    ["2026-10-20 17:26:42",960695,"10_20","Post-trip",114311,4273766,"","","",""],
+    ["2026-10-20 07:28:09",957954,"25_30_40_50_60","Pre-trip",152426,4279994,"","","",""],
+    ["2026-10-20 16:32:09",957954,"25_30_40_50_60","Post-trip",152559,4279994,"","","",""],
+    ["2026-10-20 06:16:05",957742,"10_20","Pre-trip",155049,4285050,"","","",""],
+    ["2026-10-20 14:49:15",957742,"10_20","Post-trip",155258,4285050,"","","",""],
+    ["2026-10-20 07:06:59",957969,"25_30_40_50_60","Pre-trip",134427,4315829,"","","",""],
+    ["2026-10-20 16:33:26",957969,"25_30_40_50_60","Post-trip",134555,4315829,"","","",""],
+    ["2026-10-20 06:22:08",957946,"25_30_40_50_60","Pre-trip",196220,4393060,"","","",""],
+    ["2026-10-20 15:27:42",957946,"25_30_40_50_60","Post-trip",196326,4393060,"","","",""],
+    ["2026-10-20 07:55:45",960805,"10_20","Pre-trip",57809,4396439,"","","",""],
+    ["2026-10-20 17:18:45",960805,"10_20","Post-trip",57997,4396439,"","","",""],
+    ["2026-10-20 06:36:54",957947,"25_30_40_50_60","Pre-trip",261536,4619213,"","","",""],
+    ["2026-10-20 15:58:39",957947,"25_30_40_50_60","Post-trip",261664,4619213,"","","",""],
+    ["2026-10-20 07:40:05",960709,"10_20","Pre-trip",144650,6067729,"","","",""],
+    ["2026-10-20 15:38:14",960709,"10_20","Post-trip",144908,6067729,"","","",""],
+    ["2026-10-20 15:02:06",957963,"25_30_40_50_60","Pre-trip",184323,6067748,"","","",""],
+    ["2026-10-20 15:32:57",957963,"25_30_40_50_60","Post-trip",184377,6067748,"","","",""],
+    ["2026-10-20 08:28:09",960699,"10_20","Pre-trip",102212,945447,"","","",""],
+    ["2026-10-20 17:01:54",960699,"10_20","Post-trip",102368,945447,"","","",""],
+    ["2026-10-20 06:49:17",954943,"25_30_40_50_60","Pre-trip",195122,3635949,"","","",""],
+    ["2026-10-20 15:16:08",954943,"25_30_40_50_60","Post-trip",196238,3635949,"","","",""],
+    ["2026-10-20 14:15:53",36,"25_30_40_50_60","Pre-trip",264093,6042231,"","","",""],
+    ["2026-10-20 14:55:12",36,"25_30_40_50_60","Post-trip",264274,6042231,"","","",""]
+  ],
+  "2026-10-21":[
+    ["2026-10-21 07:21:29",960719,"10_20","Pre-trip",142088,3635722,"","","",""],
+    ["2026-10-21 16:56:51",960719,"10_20","Post-trip",142274,3635722,"","","",""],
+    ["2026-10-21 07:15:57",957969,"25_30_40_50_60","Pre-trip",134555,4315829,"","","",""],
+    ["2026-10-21 16:52:39",957969,"25_30_40_50_60","Post-trip",134687,4315829,"","","",""],
+    ["2026-10-21 06:13:36",957963,"25_30_40_50_60","Pre-trip",184377,3635697,"","","",""],
+    ["2026-10-21 15:52:54",957963,"25_30_40_50_60","Post-trip",184554,3635697,"","","",""],
+    ["2026-10-21 07:34:36",957954,"25_30_40_50_60","Pre-trip",152559,4279994,"","","",""],
+    ["2026-10-21 17:35:04",957954,"25_30_40_50_60","Post-trip",152711,4279994,"","","",""],
+    ["2026-10-21 06:20:41",958036,"25_30_40_50_60","Pre-trip",295323,3890427,"","","",""],
+    ["2026-10-21 16:03:26",958036,"25_30_40_50_60","Post-trip",295494,3890427,"","","",""],
+    ["2026-10-21 09:06:13",957951,"25_30_40_50_60","Pre-trip",197744,6067748,"","","",""],
+    ["2026-10-21 15:32:44",957951,"25_30_40_50_60","Post-trip",197811,6067748,"","","",""],
+    ["2026-10-21 10:50:30",963173,"10_20","Pre-trip",1746,3635779,"","","",""],
+    ["2026-10-21 15:58:40",963173,"10_20","Pre-trip",1914,3635779,"","","",""],
+    ["2026-10-21 16:03:01",963173,"10_20","Post-trip",1914,3635779,"","","",""],
+    ["2026-10-21 07:24:31",960709,"10_20","Pre-trip",144909,6067729,"","","",""],
+    ["2026-10-21 15:50:34",960709,"10_20","Post-trip",145121,6067729,"","","",""],
+    ["2026-10-21 06:36:14",957947,"10_20","Pre-trip",261664,4619213,"","","",""],
+    ["2026-10-21 16:35:20",957947,"25_30_40_50_60","Post-trip",261810,4619213,"","","",""],
+    ["2026-10-21 16:36:01",957947,"25_30_40_50_60","Post-trip",261810,4619213,"","","",""],
+    ["2026-10-21 06:37:40",812166,"25_30_40_50_60","Pre-trip",177066,4152331,"","","",""],
+    ["2026-10-21 15:41:00",812166,"25_30_40_50_60","Post-trip",177233,4152331,"","","",""],
+    ["2026-10-21 07:45:26",958447,"10_20","Pre-trip",168921,4396439,"","","",""],
+    ["2026-10-21 17:05:09",958447,"10_20","Post-trip",169100,4396439,"","","",""],
+    ["2026-10-21 17:05:39",958447,"10_20","Post-trip",169100,4396439,"","","",""],
+    ["2026-10-21 06:41:29",957943,"25_30_40_50_60","Pre-trip",196238,3635949,"","","",""],
+    ["2026-10-21 16:29:47",957943,"25_30_40_50_60","Post-trip",196333,3635949,"","","",""],
+    ["2026-10-21 06:53:38",957747,"10_20","Pre-trip",175864,6042231,"","","",""],
+    ["2026-10-21 15:47:11",957747,"10_20","Post-trip",176994,6042231,"","","",""],
+    ["2026-10-21 07:26:37",812172,"25_30_40_50_60","Pre-trip",null,4211394,"","","",""],
+    ["2026-10-21 18:47:57",812172,"25_30_40_50_60","Post-trip",155677,4211394,"","","",""],
+    ["2026-10-21 08:07:24",960699,"10_20","Pre-trip",102368,945447,"","","",""],
+    ["2026-10-21 18:08:45",960699,"10_20","Post-trip",102536,945447,"","","",""],
+    ["2026-10-21 07:49:18",960695,"10_20","Pre-trip",114311,4273766,"","","",""],
+    ["2026-10-21 16:25:20",960695,"10_20","Post-trip",114517,4273766,"","","",""],
+    ["2026-10-21 07:05:55",957952,"25_30_40_50_60","Pre-trip",157276,3635830,"","","",""],
+    ["2026-10-21 16:52:45",957952,"25_30_40_50_60","Post-trip",157372,3635830,"","","",""],
+    ["2026-10-21 06:31:17",957946,"25_30_40_50_60","Pre-trip",196326,4393060,"","","",""],
+    ["2026-10-21 15:10:47",957946,"25_30_40_50_60","Post-trip",196503,4393060,"","","",""],
+    ["2026-10-21 09:00:55",812104,"25_30_40_50_60","Pre-trip",234274,3635847,"","","",""],
+    ["2026-10-21 16:18:11",812104,"25_30_40_50_60","Post-trip",234446,3635847,"","","",""],
+    ["2026-10-21 06:39:45",958027,"25_30_40_50_60","Pre-trip",177564,4273714,"","","",""],
+    ["2026-10-21 17:28:32",958027,"25_30_40_50_60","Post-trip",177813,4273714,"","","",""],
+    ["2026-10-21 08:24:31",960714,"10_20","Post-trip",123167,3635943,"","","",""],
+    ["2026-10-21 08:25:08",960714,"10_20","Pre-trip",123167,3635943,"","","",""],
+    ["2026-10-21 15:28:08",960714,"10_20","Post-trip",123367,3635943,"","","",""],
+    ["2026-10-21 06:44:29",960710,"10_20","Pre-trip",174909,3836119,"","","",""],
+    ["2026-10-21 15:28:56",960710,"10_20","Post-trip",175226,3836119,"","","",""],
+    ["2026-10-21 05:10:01",957742,"10_20","Pre-trip",155258,4285050,"","","",""],
+    ["2026-10-21 09:53:35",957742,"10_20","Post-trip",155298,4285050,"","","",""],
+    ["2026-10-21 10:12:27",960805,"10_20","Pre-trip",57997,4285050,"","","",""],
+    ["2026-10-21 14:46:47",960805,"10_20","Post-trip",58179,4285050,"","","",""],
+    ["2026-10-21 07:37:04",963201,"10_20","Pre-trip",2476,3635956,"","","",""],
+    ["2026-10-21 15:28:32",963201,"10_20","Post-trip",2555,3635956,"","","",""]
+  ],
+  "2026-10-22":[
+    ["2026-10-22 06:21:44",957963,"25_30_40_50_60","Pre-trip",184554,3635697,"","","",""],
+    ["2026-10-22 14:59:20",957963,"25_30_40_50_60","Post-trip",184717,3635697,"","","",""],
+    ["2026-10-22 06:58:41",960719,"10_20","Pre-trip",142274,3635722,"","","",""],
+    ["2026-10-22 16:51:32",960719,"10_20","Post-trip",142459,3635722,"","","",""],
+    ["2026-10-22 07:37:33",963173,"10_20","Pre-trip",1914,3635779,"","","",""],
+    ["2026-10-22 15:16:13",963173,"10_20","Post-trip",1993,3635779,"","","",""],
+    ["2026-10-22 13:14:50",957743,"25_30_40_50_60","Pre-trip",209438,3635830,"","","",""],
+    ["2026-10-22 13:15:35",957743,"25_30_40_50_60","Pre-trip",209438,3635830,"","","",""],
+    ["2026-10-22 17:59:49",957743,"10_20","Post-trip",209603,3635830,"","","",""],
+    ["2026-10-22 07:36:51",812104,"25_30_40_50_60","Pre-trip",234446,3635847,"","","",""],
+    ["2026-10-22 07:37:49",812104,"25_30_40_50_60","Post-trip",234446,3635847,"","","",""],
+    ["2026-10-22 07:38:18",812104,"25_30_40_50_60","Pre-trip",234446,3635847,"","","",""],
+    ["2026-10-22 11:49:08",812104,"25_30_40_50_60","Post-trip",234498,3635847,"","","",""],
+    ["2026-10-22 11:50:04",812143,"25_30_40_50_60","Pre-trip",257501,3635847,"","","",""],
+    ["2026-10-22 16:15:58",812143,"25_30_40_50_60","Post-trip",257644,3635847,"","","",""],
+    ["2026-10-22 08:38:11",963170,"10_20","Pre-trip",296,3635910,"","","",""],
+    ["2026-10-22 15:17:19",963170,"10_20","Post-trip",403,3635910,"","","",""],
+    ["2026-10-22 07:50:22",960714,"10_20","Pre-trip",123367,3635943,"","","",""],
+    ["2026-10-22 15:31:53",960714,"10_20","Post-trip",123553,3635943,"","","",""],
+    ["2026-10-22 06:45:37",957943,"25_30_40_50_60","Pre-trip",196334,3635949,"","","",""],
+    ["2026-10-22 16:23:14",957943,"25_30_40_50_60","Post-trip",196441,3635949,"","","",""],
+    ["2026-10-22 14:37:14",963201,"10_20","Pre-trip",2556,3635956,"","","",""],
+    ["2026-10-22 15:32:05",963201,"10_20","Post-trip",2658,3635956,"","","",""],
+    ["2026-10-22 06:53:05",960710,"10_20","Pre-trip",175227,3836119,"","","",""],
+    ["2026-10-22 15:07:42",960710,"10_20","Post-trip",175486,3836119,"","","",""],
+    ["2026-10-22 06:22:37",958036,"25_30_40_50_60","Pre-trip",295494,3890427,"","","",""],
+    ["2026-10-22 15:42:45",958036,"25_30_40_50_60","Post-trip",295652,3890427,"","","",""],
+    ["2026-10-22 07:10:52",957925,"25_30_40_50_60","Pre-trip",157372,4031455,"","","",""],
+    ["2026-10-22 16:17:06",957925,"25_30_40_50_60","Post-trip",157471,4031455,"","","",""],
+    ["2026-10-22 06:32:30",812166,"25_30_40_50_60","Pre-trip",177233,4152331,"","","",""],
+    ["2026-10-22 15:59:37",812166,"25_30_40_50_60","Post-trip",177373,4152331,"","","",""],
+    ["2026-10-22 07:49:01",811977,"25_30_40_50_60","Pre-trip",null,4211394,"","","",""],
+    ["2026-10-22 11:01:36",811977,"25_30_40_50_60","Post-trip",184408,4211394,"Transmisión - Pérdidas","With exceptions","Indicar a que se refiere con perdida","Francisco Gonzalez"],
+    ["2026-10-22 12:00:34",812104,"25_30_40_50_60","Pre-trip",234498,4211394,"","","",""],
+    ["2026-10-22 17:29:08",812104,"25_30_40_50_60","Post-trip",234659,4211394,"","","",""],
+    ["2026-10-22 06:45:21",958027,"25_30_40_50_60","Pre-trip",177813,4273714,"","","",""],
+    ["2026-10-22 13:28:37",958027,"25_30_40_50_60","Post-trip",177883,4273714,"","","",""],
+    ["2026-10-22 13:33:01",963213,"10_20","Pre-trip",1358,4273714,"","","",""],
+    ["2026-10-22 17:39:14",963213,"10_20","Post-trip",1429,4273714,"","","",""],
+    ["2026-10-22 08:15:34",960695,"10_20","Pre-trip",114517,4273766,"","","",""],
+    ["2026-10-22 16:35:36",960695,"10_20","Post-trip",114721,4273766,"","","",""],
+    ["2026-10-22 07:29:58",957954,"25_30_40_50_60","Pre-trip",152712,4279994,"","","",""],
+    ["2026-10-22 16:35:40",957954,"25_30_40_50_60","Post-trip",152854,4279994,"","","",""],
+    ["2026-10-22 05:17:56",957742,"10_20","Pre-trip",155298,4285050,"","","",""],
+    ["2026-10-22 10:50:29",957742,"10_20","Post-trip",155346,4285050,"","","",""],
+    ["2026-10-22 11:18:20",960805,"10_20","Pre-trip",58180,4285050,"","","",""],
+    ["2026-10-22 14:47:40",960805,"10_20","Post-trip",58343,4285050,"","","",""],
+    ["2026-10-22 07:13:42",957969,"25_30_40_50_60","Pre-trip",134687,4315829,"","","",""],
+    ["2026-10-22 15:11:36",957969,"25_30_40_50_60","Post-trip",134795,4315829,"","","",""],
+    ["2026-10-22 06:38:49",957946,"25_30_40_50_60","Pre-trip",196000,4393060,"","","",""],
+    ["2026-10-22 06:39:18",957946,"25_30_40_50_60","Pre-trip",196503,4393060,"","","",""],
+    ["2026-10-22 07:20:14",957946,"25_30_40_50_60","Pre-trip",196503,4393060,"","","",""],
+    ["2026-10-22 15:29:02",957946,"25_30_40_50_60","Post-trip",196593,4393060,"","","",""],
+    ["2026-10-22 06:35:08",958447,"10_20","Pre-trip",169100,4396439,"","","",""],
+    ["2026-10-22 17:15:48",958447,"10_20","Post-trip",169291,4396439,"","","",""],
+    ["2026-10-22 07:37:35",957947,"25_30_40_50_60","Pre-trip",261810,4619213,"","","",""],
+    ["2026-10-22 16:55:01",957947,"25_30_40_50_60","Post-trip",261940,4619213,"","","",""],
+    ["2026-10-22 14:50:18",812172,"25_30_40_50_60","Pre-trip",155685,6042231,"","","",""],
+    ["2026-10-22 15:26:26",812172,"25_30_40_50_60","Post-trip",155741,6042231,"","","",""],
+    ["2026-10-22 07:48:13",960709,"10_20","Pre-trip",145122,6067729,"","","",""],
+    ["2026-10-22 15:59:22",960709,"10_20","Post-trip",145351,6067729,"","","",""],
+    ["2026-10-22 08:45:07",957951,"25_30_40_50_60","Pre-trip",197812,6067748,"","","",""],
+    ["2026-10-22 15:16:05",957951,"25_30_40_50_60","Post-trip",197876,6067748,"","","",""],
+    ["2026-10-22 08:19:46",960699,"10_20","Pre-trip",102537,945447,"","","",""],
+    ["2026-10-22 17:42:40",960699,"10_20","Post-trip",102705,945447,"","","",""]
+  ]
+};
+
+// ============================================================================
+// 2. ESTADO PERSISTENTE, REPARACIÓN MULTI-DÍA Y MOTOR DE AUDITORÍA
+// ============================================================================
+let COURIERS = JSON.parse(localStorage.getItem("vapa_pro_couriers")) || JSON.parse(JSON.stringify(SEED_COURIERS));
+let VEHICLES = JSON.parse(localStorage.getItem("vapa_pro_vehicles")) || JSON.parse(JSON.stringify(SEED_VEHICLES));
+let DAYS_DB = JSON.parse(localStorage.getItem("vapa_pro_days")) || JSON.parse(JSON.stringify(SEED_DAYS));
+let DIARIO_OV = JSON.parse(localStorage.getItem("vapa_pro_diario_ov")) || {};
+let VIATICO_OV = JSON.parse(localStorage.getItem("vapa_pro_viatico_ov")) || {};
+
+function persistAll() {
+  localStorage.setItem("vapa_pro_couriers", JSON.stringify(COURIERS));
+  localStorage.setItem("vapa_pro_vehicles", JSON.stringify(VEHICLES));
+  localStorage.setItem("vapa_pro_days", JSON.stringify(DAYS_DB));
+  localStorage.setItem("vapa_pro_diario_ov", JSON.stringify(DIARIO_OV));
+  localStorage.setItem("vapa_pro_viatico_ov", JSON.stringify(VIATICO_OV));
+}
+
+// Auto-repara si antes se subió un archivo masivo que quedó agrupado en un solo día
+function sanitizeDaysDB() {
+  const repaired = {};
+  let fixedCount = 0;
+  for (const [dayKey, rows] of Object.entries(DAYS_DB)) {
+    if (!Array.isArray(rows)) continue;
+    rows.forEach(r => {
+      if (!Array.isArray(r) || !r[0]) return;
+      const trueDay = String(r[0]).slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(trueDay)) return;
+      if (trueDay !== dayKey) fixedCount++;
+      if (!repaired[trueDay]) repaired[trueDay] = [];
+      const sig = `${r[0]}|${r[1]}|${r[3]}|${r[4]}|${r[5]}`;
+      if (!repaired[trueDay].some(x => `${x[0]}|${x[1]}|${x[3]}|${x[4]}|${x[5]}` === sig)) {
+        repaired[trueDay].push(r);
+      }
+    });
+  }
+  if (Object.keys(repaired).length === 0) {
+    DAYS_DB = JSON.parse(JSON.stringify(SEED_DAYS));
+  } else {
+    DAYS_DB = repaired;
+  }
+  if (fixedCount > 0) persistAll();
+}
+sanitizeDaysDB();
+
+let activeDate = Object.keys(DAYS_DB).sort().pop() || "2026-10-22";
+let rangeFromDate = "";
+let rangeToDate = "";
+let dayAuditCache = {};
+let actaList = [];
+let chartMultiInst = null;
+let chartScatterInst = null;
+
+function initRangeBounds() {
+  const allDays = Object.keys(DAYS_DB).sort();
+  if (!allDays.length) return;
+  const maxD = allDays[allDays.length - 1];
+  const minIdx = Math.max(0, allDays.length - 10);
+  if (!rangeToDate || !DAYS_DB[rangeToDate]) rangeToDate = maxD;
+  if (!rangeFromDate || rangeFromDate > rangeToDate) rangeFromDate = allDays[minIdx];
+  document.getElementById("rangeFrom").value = rangeFromDate;
+  document.getElementById("rangeTo").value = rangeToDate;
+  document.getElementById("vRangeFrom").value = rangeFromDate;
+  document.getElementById("vRangeTo").value = rangeToDate;
+}
+
+function getDaysInRange() {
+  const all = Object.keys(DAYS_DB).sort();
+  if (!rangeFromDate && !rangeToDate) return all;
+  const filtered = all.filter(d => (!rangeFromDate || d >= rangeFromDate) && (!rangeToDate || d <= rangeToDate));
+  return filtered.length ? filtered : all;
+}
+
+function applyDateRange() {
+  rangeFromDate = document.getElementById("rangeFrom").value;
+  rangeToDate = document.getElementById("rangeTo").value;
+  document.getElementById("vRangeFrom").value = rangeFromDate;
+  document.getElementById("vRangeTo").value = rangeToDate;
+  renderEverything();
+}
+
+function syncRangeInputs(src) {
+  if (src === "v") {
+    rangeFromDate = document.getElementById("vRangeFrom").value;
+    rangeToDate = document.getElementById("vRangeTo").value;
+    document.getElementById("rangeFrom").value = rangeFromDate;
+    document.getElementById("rangeTo").value = rangeToDate;
+    renderEverything();
+  }
+}
+
+function setQuickRange(daysCount) {
+  const all = Object.keys(DAYS_DB).sort();
+  if (!all.length) return;
+  const maxD = all[all.length - 1];
+  rangeToDate = maxD;
+  if (daysCount >= 9000) {
+    rangeFromDate = all[0];
+  } else {
+    const dt = new Date(maxD + "T12:00:00");
+    dt.setDate(dt.getDate() - (daysCount - 1));
+    const iso = dt.toISOString().slice(0, 10);
+    rangeFromDate = iso < all[0] ? all[0] : iso;
+  }
+  document.getElementById("rangeFrom").value = rangeFromDate;
+  document.getElementById("rangeTo").value = rangeToDate;
+  document.getElementById("vRangeFrom").value = rangeFromDate;
+  document.getElementById("vRangeTo").value = rangeToDate;
+  renderEverything();
+}
+
+function isoToDMY(iso) {
+  if (!iso || !iso.includes("-")) return iso || "";
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+function parseDt(s) { return new Date(String(s).replace(" ", "T")); }
+function fmtHM(sec) {
+  if (!sec || sec < 0 || isNaN(sec)) return "00:00";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+}
+
+function suggestAsn(badAsn, startOd, dayIso) {
+  const sBad = String(badAsn);
+  const prevDays = Object.keys(DAYS_DB).sort().filter(d => d < dayIso);
+  const lastOdMap = {};
+  prevDays.forEach(pd => (DAYS_DB[pd] || []).forEach(r => { if (r[4] !== null && r[4] !== "") lastOdMap[r[1]] = Number(r[4]); }));
+
+  let best = null;
+  for (const [asnStr, v] of Object.entries(VEHICLES)) {
+    const ref = lastOdMap[asnStr] || v.refOd || 0;
+    const odHit = (startOd !== null && ref > 0 && Math.abs(ref - startOd) <= 15);
+    const anagram = sBad.split("").sort().join("") === asnStr.split("").sort().join("");
+    const prefix = sBad.startsWith(asnStr) || asnStr.startsWith(sBad);
+    let diffs = 0;
+    if (sBad.length === asnStr.length) {
+      for (let i = 0; i < sBad.length; i++) if (sBad[i] !== asnStr[i]) diffs++;
+    } else diffs = 99;
+
+    if (odHit || anagram || prefix || diffs === 1) {
+      const score = (odHit ? 100 : 0) + (anagram ? 50 : 0) + (prefix ? 40 : 0) + (diffs === 1 ? 30 : 0);
+      if (!best || score > best.score) best = { asn: Number(asnStr), patente: v.patente, score };
+    }
+  }
+  return best;
+}
+
+function getTripKey(dayIso, fedexId, asn) {
+  return `${dayIso}_${fedexId}_${asn}`;
+}
+
+function auditSingleDay(dayIso) {
+  const rawArr = DAYS_DB[dayIso] || [];
+  const rawRows = rawArr.map((r, i) => ({
+    idx: i + 1, timestamp: r[0], asn: Number(r[1]), origAsn: Number(r[10] || r[1]),
+    vType: r[2] || "", iType: r[3] || "",
+    od: (r[4] !== null && r[4] !== undefined && r[4] !== "") ? Number(r[4]) : null,
+    fedexId: Number(r[5]), issue: r[6] || "", issueStatus: r[7] || "",
+    maintComment: r[8] || "", overrideName: r[9] || ""
+  }));
+
+  let naiveKms = 0;
+  for (let i = 0; i < rawRows.length - 1; i++) {
+    if (rawRows[i].fedexId === rawRows[i + 1].fedexId) {
+      naiveKms += ((rawRows[i + 1].od ?? 0) - (rawRows[i].od ?? 0));
+    }
+  }
+
+  const sorted = [...rawRows].sort((a, b) => a.fedexId !== b.fedexId ? a.fedexId - b.fedexId : parseDt(a.timestamp) - parseDt(b.timestamp));
+
+  const classic12 = sorted.map((ev, i) => {
+    const nxt = sorted[i + 1];
+    const c = COURIERS[ev.fedexId];
+    const v = VEHICLES[ev.asn];
+    const samePair = nxt && nxt.fedexId === ev.fedexId && nxt.asn === ev.asn &&
+                     ev.iType.toLowerCase().includes("pre") && nxt.iType.toLowerCase().includes("post");
+    const hrsSec = samePair ? (parseDt(nxt.timestamp) - parseDt(ev.timestamp)) / 1000 : null;
+    const rawDiff = (samePair && ev.od !== null && nxt.od !== null) ? (nxt.od - ev.od) : null;
+    const kmsPair = (rawDiff !== null && rawDiff >= 0 && rawDiff <= 400) ? rawDiff : null;
+    const det = [];
+    if (!v || ev.origAsn !== ev.asn) det.push("ERROR ASN");
+    if (ev.od === null) det.push("SIN OD");
+    if (rawDiff !== null && (rawDiff < 0 || rawDiff > 400)) det.push(`ERROR OD (${rawDiff} km)`);
+    return {
+      ...ev,
+      courierName: c ? c.name : "NO EN BBDD",
+      mng: c ? (c.mng || "S/A") : "S/A",
+      patente: v ? v.patente : "#N/A",
+      hrsFormatted: hrsSec !== null ? fmtHM(hrsSec) : "",
+      kmsFormatted: kmsPair !== null ? kmsPair : (rawDiff !== null ? `${rawDiff} (!)` : ""),
+      detalle: det.join(" / ")
+    };
+  });
+
+  const blocks = [];
+  sorted.forEach(ev => {
+    const last = blocks[blocks.length - 1];
+    if (last && last.fedexId === ev.fedexId && last.asn === ev.asn) last.events.push(ev);
+    else blocks.push({ fedexId: ev.fedexId, asn: ev.asn, origAsn: ev.origAsn, events: [ev] });
+  });
+
+  const vehPerCourier = {};
+  blocks.forEach(b => {
+    if (!vehPerCourier[b.fedexId]) vehPerCourier[b.fedexId] = new Set();
+    vehPerCourier[b.fedexId].add(b.asn);
+  });
+
+  const trips = [];
+  const findings = {};
+  const addActa = (fid, c, txt, defCheck = true) => {
+    if (!findings[fid]) findings[fid] = { fedexId: fid, name: c.name, mng: c.mng || "S/A", errors: [txt], include: defCheck };
+    else {
+      if (!findings[fid].errors.includes(txt)) findings[fid].errors.push(txt);
+      if (defCheck) findings[fid].include = true;
+    }
+  };
+
+  blocks.forEach(b => {
+    const c = COURIERS[b.fedexId] || { name: "NO EN BBDD (" + b.fedexId + ")", mng: "S/A" };
+    const v = VEHICLES[b.asn] || null;
+    const evs = b.events;
+    const flags = [];
+    let isAsnErr = false, isOdErr = false, isLatePre = false, isMech = false, isOver400 = false, suggestion = null;
+    const tKey = getTripKey(dayIso, b.fedexId, b.asn);
+    const ov = VIATICO_OV[tKey] || null;
+
+    if (b.origAsn !== b.asn) {
+      isAsnErr = true;
+      flags.push({ cls: "warn", text: `ASN reparado (${b.origAsn}→${b.asn})` });
+      addActa(b.fedexId, c, `ERROR ASN (VIR M): Digitó ${b.origAsn}; corresponde a ${b.asn} (${v ? v.patente : ''}).`);
+    } else if (!v) {
+      isAsnErr = true;
+      const fOd = evs.find(e => e.od !== null)?.od ?? null;
+      suggestion = suggestAsn(b.asn, fOd, dayIso);
+      flags.push({ cls: "err", text: `ERROR ASN ${b.asn}${suggestion ? ' → ' + suggestion.patente : ''}` });
+      addActa(b.fedexId, c, `ERROR ASN (VIR M): Digitó ${b.asn} (inexistente)${suggestion ? '; corresponde a ' + suggestion.asn + ' (' + suggestion.patente + ')' : ''}.`);
+    }
+
+    const pres = evs.filter(e => e.iType.toLowerCase().includes("pre"));
+    const posts = evs.filter(e => e.iType.toLowerCase().includes("post"));
+
+    if (!pres.length) { flags.push({ cls: "err", text: "SIN PRE-TRIP" }); addActa(b.fedexId, c, `SIN PRE-TRIP en ${v ? v.patente : b.asn}.`); }
+    if (!posts.length) { flags.push({ cls: "err", text: "SIN POST-TRIP" }); addActa(b.fedexId, c, `SIN POST-TRIP en ${v ? v.patente : b.asn}.`); }
+
+    let validPre = pres[0] || evs[0];
+    let validPost = posts[posts.length - 1] || evs[evs.length - 1];
+
+    if (pres.length >= 2 && posts.length >= 2 && (parseDt(posts[0].timestamp) - parseDt(pres[0].timestamp)) < 180000 && pres[0].od === posts[0].od) {
+      validPre = pres[pres.length - 1];
+      flags.push({ cls: "warn", text: "Ciclo previo 0 km omitido" });
+      addActa(b.fedexId, c, `CICLO REDUNDANTE: Abrió y cerró viaje en <2 min (0 km) en ${v ? v.patente : b.asn}.`, false);
+    } else if (pres.length > 1) {
+      const uOds = [...new Set(pres.map(e => e.od).filter(x => x !== null))];
+      if (uOds.length > 1) {
+        isOdErr = true;
+        validPre = pres.find(p => p.od === uOds[uOds.length - 1]) || pres[pres.length - 1];
+        flags.push({ cls: "err", text: `${pres.length} Pre-trips + Error OD (${uOds.join("→")})` });
+        addActa(b.fedexId, c, `ERROR ODÓMETRO + ${pres.length} PRE-TRIPS: Digitó ${uOds[0]} y corrigió a ${uOds[uOds.length - 1]} (${v ? v.patente : b.asn}).`);
+      } else {
+        flags.push({ cls: "warn", text: `${pres.length} Pre-trips` });
+        addActa(b.fedexId, c, `DOBLE PRE-TRIP consecutivo en ${v ? v.patente : b.asn}.`, false);
+      }
+    }
+
+    const vTypes = [...new Set(evs.map(e => e.vType).filter(Boolean))];
+    if (vTypes.length > 1) {
+      flags.push({ cls: "warn", text: `Tipo Veh. (${vTypes.join("→")})` });
+      addActa(b.fedexId, c, `CAMBIO TIPO VEHÍCULO (${vTypes.join(" a ")}) en ${v ? v.patente : b.asn}.`, false);
+    }
+
+    let odStart = pres.length ? validPre.od : null;
+    let odEnd = posts.length ? validPost.od : null;
+    if (ov && ov.odStart !== undefined && ov.odStart !== null) odStart = Number(ov.odStart);
+    if (ov && ov.odEnd !== undefined && ov.odEnd !== null) odEnd = Number(ov.odEnd);
+
+    let rawKms = (odStart !== null && odEnd !== null) ? (odEnd - odStart) : null;
+    if (ov && ov.manualKms !== undefined && ov.manualKms !== null) {
+      rawKms = Number(ov.manualKms);
+    }
+
+    let kms = null;
+    let viaticoStatus = "NONE"; // NONE | PAY | ALARM_400 | NULL
+
+    if (ov && ov.status === "NULL") {
+      viaticoStatus = "NULL";
+      kms = 0;
+      flags.push({ cls: "muted", text: `🚫 VIÁTICO NULO${ov.note ? ' (' + ov.note + ')' : ''}` });
+    } else if (evs.some(e => e.od === null) && (!ov || ov.manualKms === undefined)) {
+      isOdErr = true;
+      flags.push({ cls: "err", text: "SIN ODÓMETRO" });
+      addActa(b.fedexId, c, `SIN ODÓMETRO (SIN OD): Omitió odómetro en ${v ? v.patente : b.asn}.`);
+    } else if (rawKms !== null) {
+      if (rawKms < 0) {
+        isOdErr = true;
+        flags.push({ cls: "err", text: `OD Negativo (${rawKms} km)` });
+        addActa(b.fedexId, c, `ERROR ODÓMETRO: Diferencia negativa de ${rawKms} km en ${v ? v.patente : b.asn}.`);
+      } else if (rawKms > 400 && (!ov || ov.status !== "APPROVED")) {
+        isOdErr = true;
+        isOver400 = true;
+        viaticoStatus = "ALARM_400";
+        flags.push({ cls: "err", text: `🚨 ALARMA >400 KM (${rawKms} km)` });
+        addActa(b.fedexId, c, `ALARMA ODÓMETRO (>400 KM): Salto de ${rawKms} km en ${v ? v.patente : b.asn}. Verificar viático.`);
+      } else {
+        kms = rawKms;
+        if (kms >= 200 || (ov && ov.status === "APPROVED")) {
+          viaticoStatus = "PAY";
+          flags.push({ cls: "ok", text: `💰 VIÁTICO (${kms} km)` });
+        }
+        if (ov && ov.note) {
+          flags.push({ cls: "info", text: `✏️ Corregido: ${ov.note}` });
+        }
+      }
+    }
+
+    const durSec = (pres.length && posts.length) ? (parseDt(validPost.timestamp) - parseDt(validPre.timestamp)) / 1000 : 0;
+    const preHr = parseDt(validPre.timestamp).getHours() + parseDt(validPre.timestamp).getMinutes() / 60;
+    const speed = (kms !== null && kms > 0 && durSec > 0) ? (kms / (durSec / 3600)) : 0;
+    const hadMorning = blocks.some(x => x.fedexId === b.fedexId && parseDt(x.events[0].timestamp).getHours() < 12);
+
+    if (!hadMorning && preHr >= 13.5 && kms !== null && kms >= 40 && (speed > 80 || durSec < 1800)) {
+      isLatePre = true;
+      flags.push({ cls: "err", text: `PRE-TRIP TARDÍO (${validPre.timestamp.slice(11,16)} · ${Math.round(speed)} km/h)` });
+      addActa(b.fedexId, c, `PRE-TRIP TARDÍO: Abrió recién a las ${validPre.timestamp.slice(11,16)} y cerró ${validPost.timestamp.slice(11,16)} (${kms} km en ${Math.round(durSec/60)} min, ${v ? v.patente : b.asn}).`);
+    }
+
+    const mechEv = evs.find(e => e.issue || e.overrideName || e.maintComment);
+    let mechText = "";
+    if (mechEv) {
+      isMech = true;
+      mechText = `${mechEv.issue || 'Alerta'}${mechEv.overrideName ? ' · Override: ' + mechEv.overrideName : ''}${mechEv.maintComment ? ' (' + mechEv.maintComment + ')' : ''}`;
+      flags.push({ cls: "info", text: `🔧 ${mechText}` });
+    }
+
+    if (vehPerCourier[b.fedexId].size > 1) flags.push({ cls: "purple", text: `Cambio Móvil (${vehPerCourier[b.fedexId].size})` });
+
+    trips.push({
+      tKey, date: dayIso, fedexId: b.fedexId, courier: c.name, mng: c.mng || "S/A",
+      asn: b.asn, patente: v ? v.patente : "#N/A", flota: v ? v.flota : "SIN ASN",
+      preTime: pres.length ? validPre.timestamp.slice(11, 19) : "—",
+      postTime: posts.length ? validPost.timestamp.slice(11, 19) : "—",
+      durSec, odStart, odEnd, kms, rawKms, speed, flags,
+      isAsnErr, isOdErr, isLatePre, isMech, isOver400, viaticoStatus, ov, mechText, suggestion
+    });
+  });
+
+  const sinOdEvents = rawRows.filter(e => e.od === null).length;
+  const badAsnEvents = rawRows.filter(e => !VEHICLES[e.asn] || e.origAsn !== e.asn).length;
+
+  return {
+    rawRows, classic12, trips, naiveKms,
+    actaItems: Object.values(findings),
+    sinOdEvents, badAsnEvents
+  };
+}
+
+function rebuildAllAudits() {
+  dayAuditCache = {};
+  const sortedDays = Object.keys(DAYS_DB).sort();
+  if (!sortedDays.includes(activeDate)) {
+    activeDate = sortedDays[sortedDays.length - 1] || "";
+  }
+  sortedDays.forEach(d => { dayAuditCache[d] = auditSingleDay(d); });
+  initRangeBounds();
+  populateSelectors();
+  loadActiveDayIntoActa();
+  renderEverything();
+}
+
+function populateSelectors() {
+  const dSel = document.getElementById("dateSelector");
+  const days = Object.keys(DAYS_DB).sort().reverse();
+  dSel.innerHTML = days.map(d => `<option value="${d}" ${d === activeDate ? 'selected' : ''}>${isoToDMY(d)} (${(DAYS_DB[d]||[]).length} ev.)</option>`).join("");
+
+  const vSel = document.getElementById("vehHistorySelect");
+  const curV = vSel.value || "811977";
+  vSel.innerHTML = Object.entries(VEHICLES)
+    .sort((a, b) => a[1].patente.localeCompare(b[1].patente))
+    .map(([asn, v]) => `<option value="${asn}" ${asn === curV ? 'selected' : ''}>${v.patente} — ASN ${asn} (${v.flota})</option>`).join("");
+
+  const cSel = document.getElementById("courierHistorySelect");
+  const curC = cSel.value || "4211394";
+  const sortedCouriers = Object.entries(COURIERS).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  cSel.innerHTML = sortedCouriers
+    .map(([id, c]) => `<option value="${id}" ${id === curC ? 'selected' : ''}>${c.name} (${id}) — Mng: ${c.mng}</option>`).join("");
+
+  const vcSel = document.getElementById("viaticoCourierFilter");
+  const curVC = vcSel.value || "ALL";
+  vcSel.innerHTML = `<option value="ALL">Todos los Couriers</option>` + sortedCouriers
+    .map(([id, c]) => `<option value="${id}" ${id === curVC ? 'selected' : ''}>${c.name} (${id})</option>`).join("");
+}
+
+function changeDate(d) {
+  activeDate = d;
+  loadActiveDayIntoActa();
+  renderEverything();
+}
+
+function deleteActiveDay() {
+  if (!activeDate || !DAYS_DB[activeDate]) return;
+  const allDays = Object.keys(DAYS_DB);
+  if (allDays.length <= 1) {
+    alert("Debe permanecer al menos 1 día en el sistema. Carga otra fecha antes de eliminar esta.");
+    return;
+  }
+  if (!confirm(`¿Estás seguro de eliminar todos los registros EVIR del día ${isoToDMY(activeDate)}?`)) return;
+  delete DAYS_DB[activeDate];
+  activeDate = Object.keys(DAYS_DB).sort().pop();
+  persistAll();
+  rebuildAllAudits();
+}
+
+function deleteDayByIso(dayIso) {
+  const allDays = Object.keys(DAYS_DB);
+  if (allDays.length <= 1) {
+    alert("Debe permanecer al menos 1 día en el sistema.");
+    return;
+  }
+  if (!confirm(`¿Eliminar definitivamente la jornada ${isoToDMY(dayIso)} (${(DAYS_DB[dayIso]||[]).length} eventos)?`)) return;
+  delete DAYS_DB[dayIso];
+  if (activeDate === dayIso) activeDate = Object.keys(DAYS_DB).sort().pop();
+  persistAll();
+  rebuildAllAudits();
+}
+
+function deleteDaysOutOfRange() {
+  const inRange = new Set(getDaysInRange());
+  const outDays = Object.keys(DAYS_DB).filter(d => !inRange.has(d));
+  if (!outDays.length) return alert("No hay días fuera del rango seleccionado actualmente.");
+  if (!confirm(`¿Eliminar ${outDays.length} día(s) que están fuera del rango ${isoToDMY(rangeFromDate)} a ${isoToDMY(rangeToDate)}?`)) return;
+  outDays.forEach(d => delete DAYS_DB[d]);
+  persistAll();
+  rebuildAllAudits();
+}
+
+function loadActiveDayIntoActa() {
+  const audit = dayAuditCache[activeDate];
+  if (!audit) { actaList = []; return; }
+  actaList = JSON.parse(JSON.stringify(audit.actaItems));
+  const mechNotes = audit.trips.filter(t => t.isMech).map(t => `Móvil ${t.patente} (${t.asn}) - ${t.courier}: ${t.mechText}.`).join(" ");
+  document.getElementById("printObsText").value = mechNotes;
+}
+
+function applyAsnFix(badAsn, targetAsn) {
+  (DAYS_DB[activeDate] || []).forEach(r => {
+    if (Number(r[1]) === badAsn) { r[10] = badAsn; r[1] = targetAsn; }
+  });
+  persistAll();
+  rebuildAllAudits();
+}
+
+// ============================================================================
+// 3. MODAL DE CORRECCIÓN DE ODÓMETRO Y VIÁTICOS (EDICIÓN EN SISTEMA / DEJAR NULO)
+// ============================================================================
+function openOdModal(dayIso, fedexId, asn) {
+  const audit = dayAuditCache[dayIso];
+  if (!audit) return;
+  const t = audit.trips.find(x => x.fedexId === Number(fedexId) && x.asn === Number(asn));
+  if (!t) return;
+  document.getElementById("modDate").value = dayIso;
+  document.getElementById("modFedexId").value = fedexId;
+  document.getElementById("modAsn").value = asn;
+  document.getElementById("modOdStart").value = t.odStart !== null ? t.odStart : "";
+  document.getElementById("modOdEnd").value = t.odEnd !== null ? t.odEnd : "";
+  document.getElementById("modKms").value = t.kms !== null ? t.kms : (t.rawKms !== null ? t.rawKms : 0);
+  document.getElementById("modViaticoState").value = t.ov?.status || "AUTO";
+  document.getElementById("modNote").value = t.ov?.note || "";
+  document.getElementById("odModalInfo").innerHTML = `
+    <strong>Fecha:</strong> ${isoToDMY(dayIso)} &nbsp;|&nbsp;
+    <strong>Courier:</strong> ${t.courier} (<code>${t.fedexId}</code>) &nbsp;|&nbsp;
+    <strong>Móvil:</strong> ${t.patente} (<code>${t.asn}</code>)
+  `;
+  document.getElementById("odModal").classList.add("open");
+}
+
+function closeOdModal() {
+  document.getElementById("odModal").classList.remove("open");
+}
+
+function previewModalKms() {
+  const s = document.getElementById("modOdStart").value;
+  const e = document.getElementById("modOdEnd").value;
+  if (s !== "" && e !== "") {
+    document.getElementById("modKms").value = Number(e) - Number(s);
+  }
+}
+
+function saveOdModal() {
+  const dayIso = document.getElementById("modDate").value;
+  const fid = Number(document.getElementById("modFedexId").value);
+  const asn = Number(document.getElementById("modAsn").value);
+  const odS = document.getElementById("modOdStart").value;
+  const odE = document.getElementById("modOdEnd").value;
+  const mKms = document.getElementById("modKms").value;
+  const st = document.getElementById("modViaticoState").value;
+  const note = document.getElementById("modNote").value.trim();
+
+  // Actualizar también en DAYS_DB los eventos Pre y Post para consistencia 100%
+  const rows = DAYS_DB[dayIso] || [];
+  const myRows = rows.filter(r => Number(r[5]) === fid && Number(r[1]) === asn);
+  const preRow = myRows.find(r => String(r[3]).toLowerCase().includes("pre")) || myRows[0];
+  const postRow = [...myRows].reverse().find(r => String(r[3]).toLowerCase().includes("post")) || myRows[myRows.length - 1];
+  if (preRow && odS !== "") preRow[4] = Number(odS);
+  if (postRow && odE !== "") postRow[4] = Number(odE);
+
+  const tKey = getTripKey(dayIso, fid, asn);
+  VIATICO_OV[tKey] = {
+    odStart: odS !== "" ? Number(odS) : null,
+    odEnd: odE !== "" ? Number(odE) : null,
+    manualKms: mKms !== "" ? Number(mKms) : null,
+    status: st,
+    note: note || "Corregido en sistema"
+  };
+
+  persistAll();
+  closeOdModal();
+  rebuildAllAudits();
+}
+
+function setModalNullDirect() {
+  document.getElementById("modViaticoState").value = "NULL";
+  document.getElementById("modKms").value = 0;
+  if (!document.getElementById("modNote").value) {
+    document.getElementById("modNote").value = "Anulado para pago de viático por error de odómetro";
+  }
+  saveOdModal();
+}
+
+function quickViaticoAction(dayIso, fid, asn, action) {
+  const tKey = getTripKey(dayIso, fid, asn);
+  const audit = dayAuditCache[dayIso];
+  const t = audit?.trips.find(x => x.fedexId === Number(fid) && x.asn === Number(asn));
+  if (action === "RESET") {
+    delete VIATICO_OV[tKey];
+  } else if (action === "NULL") {
+    VIATICO_OV[tKey] = {
+      ...(VIATICO_OV[tKey] || {}),
+      odStart: t?.odStart ?? null,
+      odEnd: t?.odEnd ?? null,
+      manualKms: 0,
+      status: "NULL",
+      note: "Dejado NULO para viático"
+    };
+  } else if (action === "APPROVE") {
+    VIATICO_OV[tKey] = {
+      ...(VIATICO_OV[tKey] || {}),
+      odStart: t?.odStart ?? null,
+      odEnd: t?.odEnd ?? null,
+      manualKms: t?.rawKms ?? t?.kms ?? 200,
+      status: "APPROVED",
+      note: "Aprobado para pago de viático"
+    };
+  }
+  persistAll();
+  rebuildAllAudits();
+}
+
+// ============================================================================
+// 4. RENDERIZADO VISUAL Y GRÁFICOS INTERACTIVOS
+// ============================================================================
+function renderEverything() {
+  const audit = dayAuditCache[activeDate];
+  if (!audit) return;
+  document.getElementById("badgeRaw").textContent = audit.classic12.length;
+  renderDashKpisAndCharts();
+  renderTripsTable();
+  renderViaticosTab();
+  renderRawTable();
+  renderActaEditor();
+  renderDiarioMatrix();
+  renderFlotaTable();
+  renderVehicleHistory();
+  renderCourierHistory();
+  renderBbddTables();
+}
+
+function getMngFilteredTrips(dayIso = activeDate) {
+  const m = document.getElementById("mngSelector").value;
+  const audit = dayAuditCache[dayIso];
+  if (!audit) return [];
+  return audit.trips.filter(t => m === "ALL" || t.mng === m);
+}
+
+function renderDashKpisAndCharts() {
+  const audit = dayAuditCache[activeDate];
+  const trips = getMngFilteredTrips();
+  const nCouriers = new Set(trips.map(t => t.fedexId)).size;
+  const nVeh = new Set(trips.map(t => t.asn)).size;
+  const realKms = trips.reduce((s, t) => s + (t.kms || 0), 0);
+  const realSec = trips.reduce((s, t) => s + (t.durSec || 0), 0);
+  const totalEv = audit.rawRows.length;
+  const odPct = totalEv ? (((totalEv - audit.sinOdEvents) / totalEv) * 100).toFixed(1) : "100.0";
+  const asnPct = totalEv ? (((totalEv - audit.badAsnEvents) / totalEv) * 100).toFixed(1) : "100.0";
+  const viaticoCnt = trips.filter(t => t.viaticoStatus === "PAY").length;
+  const over400Cnt = trips.filter(t => t.viaticoStatus === "ALARM_400").length;
+
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="kpi-card ok"><div class="kpi-label">Rutas / Couriers Activos</div><div class="kpi-val">${nCouriers}</div><div class="kpi-sub">${trips.length} tramos · ${nVeh} móviles</div></div>
+    <div class="kpi-card"><div class="kpi-label">Kilómetros Reales</div><div class="kpi-val">${realKms.toLocaleString('es-CL')} km</div><div class="kpi-sub">Horas ruta: ${fmtHM(realSec)} hrs</div></div>
+    <div class="kpi-card ${viaticoCnt ? 'ok' : ''}"><div class="kpi-label">Viáticos Hoy (≥200 km)</div><div class="kpi-val">${viaticoCnt}</div><div class="kpi-sub">${over400Cnt ? `🚨 ${over400Cnt} alarma(s) >400 km` : 'Sin alarmas >400 km'}</div></div>
+    <div class="kpi-card ${audit.sinOdEvents || over400Cnt ? 'danger' : 'ok'}"><div class="kpi-label">Cumplimiento Odómetro</div><div class="kpi-val">${odPct}%</div><div class="kpi-sub">${audit.sinOdEvents} SIN OD · ${over400Cnt} >400km</div></div>
+    <div class="kpi-card ${audit.badAsnEvents ? 'danger' : 'ok'}"><div class="kpi-label">Exactitud ASN</div><div class="kpi-val">${asnPct}%</div><div class="kpi-sub">${audit.badAsnEvents} eventos ERROR ASN</div></div>
+    <div class="kpi-card"><div class="kpi-label">Días Cargados (Rango)</div><div class="kpi-val">${getDaysInRange().length} / ${Object.keys(DAYS_DB).length}</div><div class="kpi-sub">${isoToDMY(rangeFromDate)} a ${isoToDMY(rangeToDate)}</div></div>
+  `;
+
+  const over400List = trips.filter(t => t.viaticoStatus === "ALARM_400");
+  document.getElementById("dashViaticoAlarm").innerHTML = over400List.length ? `
+    <div class="banner-alarm">
+      <div>
+        <strong>🚨 ALARMA DE ODÓMETRO (> 400 KM) EN JORNADA ACTIVA (${isoToDMY(activeDate)}):</strong>
+        ${over400List.map(t => `<b>${t.courier}</b> (${t.patente}: <strong>${t.rawKms} km</strong>)`).join(" · ")} —
+        <em>Supera los 400 km permitidos. Corrígelo o déjalo NULO para no pagar viático erróneo.</em>
+      </div>
+      <button class="btn btn-red btn-sm" onclick="openTab('viaticos')">Ir a Control Viáticos →</button>
+    </div>
+  ` : "";
+
+  document.getElementById("shieldBanner").innerHTML = `
+    <div>
+      <strong>🛡️ Verificación Matemática (${isoToDMY(activeDate)}):</strong> La fórmula lineal de Excel arrojaba
+      <strong style="color:var(--red);">${audit.naiveKms.toLocaleString('es-CL')} km</strong>.
+      El motor inteligente por Courier+ASN consolidó <strong style="color:var(--green);">${realKms.toLocaleString('es-CL')} km reales</strong>.
+    </div>
+    <button class="btn btn-purple btn-sm" onclick="openTab('acta')">Abrir Acta de Firma (${actaList.filter(a=>a.include).length}) →</button>
+  `;
+
+  if (typeof Chart === "undefined") return;
+
+  const sortedDays = getDaysInRange();
+  const labelsD = sortedDays.map(d => d.slice(8, 10) + "/" + d.slice(5, 7));
+  const kmsD = sortedDays.map(d => (dayAuditCache[d]?.trips || []).reduce((s, t) => s + (t.kms || 0), 0));
+  const couriersD = sortedDays.map(d => new Set((dayAuditCache[d]?.trips || []).map(t => t.fedexId)).size);
+
+  if (chartMultiInst) chartMultiInst.destroy();
+  chartMultiInst = new Chart(document.getElementById("chartMultiDay"), {
+    type: "bar",
+    data: {
+      labels: labelsD,
+      datasets: [
+        { label: "Kms Reales Auditados", data: kmsD, backgroundColor: "#4D148C", borderRadius: 5, yAxisID: "y" },
+        { label: "Couriers en Ruta", data: couriersD, type: "line", borderColor: "#FF6600", backgroundColor: "#FF6600", borderWidth: 2.5, tension: 0.25, yAxisID: "y1" }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { title: { display: true, text: `Evolución en Rango (${isoToDMY(rangeFromDate)} al ${isoToDMY(rangeToDate)})`, font: { weight: "bold", size: 12.5 } } },
+      scales: {
+        y: { position: "left", title: { display: true, text: "Kilómetros (km)" } },
+        y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "N° Couriers" }, min: 0 }
+      }
+    }
+  });
+
+  const normalPts = [], alertPts = [];
+  trips.forEach(t => {
+    if (t.kms === null) return;
+    const pt = { x: Number((t.durSec / 3600).toFixed(2)), y: t.kms, name: t.courier, pat: t.patente, spd: Math.round(t.speed) };
+    if (t.isLatePre || t.speed > 80 || t.kms >= 200) alertPts.push(pt);
+    else normalPts.push(pt);
+  });
+
+  if (chartScatterInst) chartScatterInst.destroy();
+  chartScatterInst = new Chart(document.getElementById("chartSpeedScatter"), {
+    type: "scatter",
+    data: {
+      datasets: [
+        { label: "Tramo Estándar (<200 km)", data: normalPts, backgroundColor: "#4D148C", pointRadius: 6 },
+        { label: "Viático ≥200 km / Alerta Velocidad", data: alertPts, backgroundColor: "#FF6600", borderColor: "#DC2626", borderWidth: 2, pointRadius: 8 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        title: { display: true, text: `Auditoría Horas vs. Kilómetros (${isoToDMY(activeDate)})`, font: { weight: "bold", size: 12.5 } },
+        tooltip: { callbacks: { label: ctx => `${ctx.raw.name} (${ctx.raw.pat}): ${ctx.raw.y} km en ${ctx.raw.x} hrs (${ctx.raw.spd} km/h)` } }
+      },
+      scales: {
+        x: { title: { display: true, text: "Horas entre Pre-Trip y Post-Trip" }, min: 0 },
+        y: { title: { display: true, text: "Kilómetros Recorridos (km)" }, min: 0 }
+      }
+    }
+  });
+}
+
+function renderTripsTable() {
+  const f = document.getElementById("tripTypeFilter").value;
+  const q = document.getElementById("tripSearch").value.trim().toLowerCase();
+  const rows = getMngFilteredTrips().filter(t => {
+    if (f === "VIATICO" && !(t.viaticoStatus === "PAY" || t.viaticoStatus === "ALARM_400" || (t.rawKms !== null && t.rawKms >= 200))) return false;
+    if (f === "ALERTS" && !t.flags.length) return false;
+    if (f === "ASN" && !t.isAsnErr) return false;
+    if (f === "OD" && !t.isOdErr) return false;
+    if (f === "LATE" && !t.isLatePre) return false;
+    if (f === "MECH" && !t.isMech) return false;
+    if (q && !(`${t.courier} ${t.fedexId} ${t.patente} ${t.asn}`).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById("tripsBody").innerHTML = rows.map(t => {
+    const cls = (t.isAsnErr || t.isOdErr || t.isLatePre || t.viaticoStatus === "ALARM_400") ? "row-err" : (t.viaticoStatus === "PAY" ? "row-ok" : (t.flags.length ? "row-warn" : ""));
+    const badges = t.flags.length
+      ? t.flags.map(fl => `<span class="badge b-${fl.cls}" style="margin:1px 2px;">${fl.text}</span>`).join("")
+      : `<span class="badge b-ok">✓ OK</span>`;
+
+    const actions = [];
+    if (t.suggestion) {
+      actions.push(`<button class="btn btn-orange btn-sm" onclick="applyAsnFix(${t.asn}, ${t.suggestion.asn})">ASN → ${t.suggestion.patente}</button>`);
+    }
+    actions.push(`<button class="btn btn-light btn-sm" onclick="openOdModal('${t.date}', ${t.fedexId}, ${t.asn})">✏️ OD / Viático</button>`);
+    if (t.viaticoStatus === "ALARM_400" || t.viaticoStatus === "PAY") {
+      actions.push(`<button class="btn btn-red btn-sm" onclick="quickViaticoAction('${t.date}', ${t.fedexId}, ${t.asn}, 'NULL')" title="Dejar Nulo para Viático">🚫 Nulo</button>`);
+    }
+
+    const kmsTxt = t.viaticoStatus === "NULL"
+      ? `<span style="text-decoration:line-through;color:var(--muted);">${t.rawKms ?? 0} km</span> <b style="color:var(--red);">NULO</b>`
+      : (t.kms !== null ? `<strong>${t.kms} km</strong>` : (t.rawKms !== null ? `<b style="color:var(--red);">🚨 ${t.rawKms} km</b>` : '<b style="color:var(--red)">S/D</b>'));
+
+    return `
+      <tr class="${cls}">
+        <td><strong>${t.courier}</strong></td>
+        <td><code>${t.fedexId}</code></td>
+        <td><span class="badge b-info">${t.mng}</span></td>
+        <td><code>${t.asn}</code></td>
+        <td><strong>${t.patente}</strong> <small style="color:var(--muted);">(${t.flota})</small></td>
+        <td>${t.preTime}</td>
+        <td>${t.postTime}</td>
+        <td>${fmtHM(t.durSec)}</td>
+        <td>${t.odStart !== null ? t.odStart.toLocaleString('es-CL') : '<b style="color:var(--red)">SIN OD</b>'}</td>
+        <td>${t.odEnd !== null ? t.odEnd.toLocaleString('es-CL') : '—'}</td>
+        <td>${kmsTxt}</td>
+        <td>${t.speed > 0 ? `${t.speed.toFixed(1)} km/h` : '—'}</td>
+        <td>${badges}</td>
+        <td style="white-space:nowrap;">${actions.join(" ")}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+// ============================================================================
+// 5. PESTAÑA 2: CONTROL DE VIÁTICOS (>=200 KM) Y ALARMAS (>400 KM) EN RANGO
+// ============================================================================
+function renderViaticosTab() {
+  const days = getDaysInRange();
+  const mng = document.getElementById("mngSelector").value;
+  const stFilter = document.getElementById("viaticoStatusFilter").value;
+  const cFilter = document.getElementById("viaticoCourierFilter").value;
+  const q = document.getElementById("viaticoSearch").value.trim().toLowerCase();
+
+  const allRangeTrips = [];
+  days.forEach(d => {
+    (dayAuditCache[d]?.trips || []).forEach(t => {
+      if (mng !== "ALL" && t.mng !== mng) return;
+      allRangeTrips.push(t);
+    });
+  });
+
+  const payTrips = allRangeTrips.filter(t => t.viaticoStatus === "PAY");
+  const alarmTrips = allRangeTrips.filter(t => t.viaticoStatus === "ALARM_400");
+  const nullTrips = allRangeTrips.filter(t => t.viaticoStatus === "NULL");
+
+  document.getElementById("badgeViaticos").textContent = payTrips.length + (alarmTrips.length ? ` ⚠️${alarmTrips.length}` : "");
+
+  document.getElementById("viaticosKpis").innerHTML = `
+    <div class="kpi-card ok">
+      <div class="kpi-label">✅ Viáticos Válidos a Pagar</div>
+      <div class="kpi-val">${payTrips.length}</div>
+      <div class="kpi-sub">Tramos ≥ 200 km validados en rango</div>
+    </div>
+    <div class="kpi-card ${alarmTrips.length ? 'danger' : 'ok'}">
+      <div class="kpi-label">🚨 Alarmas > 400 km (Error OD)</div>
+      <div class="kpi-val">${alarmTrips.length}</div>
+      <div class="kpi-sub">${alarmTrips.length ? 'Requieren corrección o dejar NULO' : '0 alarmas pendientes'}</div>
+    </div>
+    <div class="kpi-card warn">
+      <div class="kpi-label">🚫 Viáticos Anulados (Nulos)</div>
+      <div class="kpi-val">${nullTrips.length}</div>
+      <div class="kpi-sub">Excluidos del pago de viático</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Couriers con Viático</div>
+      <div class="kpi-val">${new Set(payTrips.map(t => t.fedexId)).size}</div>
+      <div class="kpi-sub">En ${days.length} día(s) del rango activo</div>
+    </div>
+  `;
+
+  document.getElementById("viaticosAlarmBanner").innerHTML = alarmTrips.length ? `
+    <div class="banner-alarm">
+      <div>
+        <strong>🚨 ATENCIÓN AUDITORÍA DE VIÁTICOS:</strong> Existen <strong>${alarmTrips.length} registro(s) que superan los 400 km</strong> en este rango de fechas.
+        El sistema bloqueó su pago automático por posible error de digitación de odómetro. Usa los botones <strong>"✏️ Corregir OD/Kms"</strong> o <strong>"🚫 Dejar Nulo"</strong>.
+      </div>
+    </div>
+  ` : "";
+
+  const filteredDetail = allRangeTrips.filter(t => {
+    const isGe200 = t.viaticoStatus === "PAY" || t.viaticoStatus === "ALARM_400" || t.viaticoStatus === "NULL" || (t.rawKms !== null && t.rawKms >= 200);
+    if (stFilter === "GE200" && !isGe200) return false;
+    if (stFilter === "PAY" && t.viaticoStatus !== "PAY") return false;
+    if (stFilter === "ALARM" && t.viaticoStatus !== "ALARM_400") return false;
+    if (stFilter === "NULL" && t.viaticoStatus !== "NULL") return false;
+    if (cFilter !== "ALL" && String(t.fedexId) !== cFilter) return false;
+    if (q && !(`${t.courier} ${t.fedexId} ${t.patente} ${t.asn} ${t.date}`).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById("viaticosDetailBody").innerHTML = filteredDetail.length ? filteredDetail.map(t => {
+    let rowCls = "";
+    let statusBadge = `<span class="badge b-muted">Menor a 200 km (No devenga)</span>`;
+    if (t.viaticoStatus === "PAY") {
+      rowCls = "row-ok";
+      statusBadge = `<span class="badge b-ok">✅ PAGA VIÁTICO (${t.kms} km)</span>`;
+    } else if (t.viaticoStatus === "ALARM_400") {
+      rowCls = "row-err";
+      statusBadge = `<span class="badge b-err">🚨 ALARMA >400 KM (${t.rawKms} km — Revisar OD)</span>`;
+    } else if (t.viaticoStatus === "NULL") {
+      rowCls = "row-null";
+      statusBadge = `<span class="badge b-muted">🚫 VIÁTICO NULO / NO PAGA</span>`;
+    }
+    if (t.ov?.note) {
+      statusBadge += ` <small style="color:var(--muted);">(${t.ov.note})</small>`;
+    }
+
+    const kmsCell = t.viaticoStatus === "NULL"
+      ? `<span style="text-decoration:line-through;">${t.odEnd !== null && t.odStart !== null ? (t.odEnd - t.odStart) : 0} km</span> → <b>0 km (NULO)</b>`
+      : (t.kms !== null ? `<strong style="font-size:13px;color:var(--green);">${t.kms} km</strong>` : `<strong style="font-size:13px;color:var(--red);">🚨 ${t.rawKms ?? 'S/D'} km</strong>`);
+
+    return `
+      <tr class="${rowCls}">
+        <td><strong>${isoToDMY(t.date)}</strong></td>
+        <td><strong>${t.courier}</strong></td>
+        <td><code>${t.fedexId}</code></td>
+        <td><span class="badge b-info">${t.mng}</span></td>
+        <td><strong>${t.patente}</strong> (<code>${t.asn}</code>)</td>
+        <td>${t.preTime.slice(0,5)} – ${t.postTime.slice(0,5)} (${fmtHM(t.durSec)})</td>
+        <td>${t.odStart !== null ? t.odStart.toLocaleString('es-CL') : '<b style="color:var(--red)">SIN OD</b>'}</td>
+        <td>${t.odEnd !== null ? t.odEnd.toLocaleString('es-CL') : '—'}</td>
+        <td>${kmsCell}</td>
+        <td>${statusBadge}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-purple btn-sm" onclick="openOdModal('${t.date}', ${t.fedexId}, ${t.asn})">✏️ Corregir OD/Kms</button>
+          ${t.viaticoStatus !== "NULL" ? `<button class="btn btn-red btn-sm" onclick="quickViaticoAction('${t.date}', ${t.fedexId}, ${t.asn}, 'NULL')">🚫 Dejar Nulo</button>` : ''}
+          ${t.viaticoStatus === "ALARM_400" || t.viaticoStatus === "NULL" ? `<button class="btn btn-green btn-sm" onclick="quickViaticoAction('${t.date}', ${t.fedexId}, ${t.asn}, 'APPROVE')">✅ Validar Pago</button>` : ''}
+          ${t.ov ? `<button class="btn btn-light btn-sm" onclick="quickViaticoAction('${t.date}', ${t.fedexId}, ${t.asn}, 'RESET')" title="Restaurar original">↺</button>` : ''}
+        </td>
+      </tr>
+    `;
+  }).join("") : `<tr><td colspan="11" style="text-align:center;padding:18px;color:var(--muted);">No hay registros que coincidan con el filtro en el rango ${isoToDMY(rangeFromDate)} al ${isoToDMY(rangeToDate)}.</td></tr>`;
+
+  // Resumen consolidado por Courier en el rango
+  const byCourier = {};
+  allRangeTrips.forEach(t => {
+    if (!byCourier[t.fedexId]) {
+      byCourier[t.fedexId] = {
+        fedexId: t.fedexId, courier: t.courier, mng: t.mng,
+        daysSet: new Set(), totalKms: 0, payCount: 0, alarmCount: 0, nullCount: 0, payDates: []
+      };
+    }
+    const g = byCourier[t.fedexId];
+    g.daysSet.add(t.date);
+    if (t.kms !== null && t.kms > 0) g.totalKms += t.kms;
+    if (t.viaticoStatus === "PAY") {
+      g.payCount++;
+      g.payDates.push(`${isoToDMY(t.date).slice(0,5)} (${t.kms}km)`);
+    } else if (t.viaticoStatus === "ALARM_400") {
+      g.alarmCount++;
+    } else if (t.viaticoStatus === "NULL") {
+      g.nullCount++;
+    }
+  });
+
+  const summaryRows = Object.values(byCourier).sort((a, b) => (b.payCount - a.payCount) || (b.alarmCount - a.alarmCount) || (b.totalKms - a.totalKms));
+  document.getElementById("viaticosSummaryBody").innerHTML = summaryRows.map(g => `
+    <tr class="${g.alarmCount ? 'row-err' : (g.payCount ? 'row-ok' : '')}">
+      <td><strong>${g.courier}</strong></td>
+      <td><code>${g.fedexId}</code></td>
+      <td><span class="badge b-info">${g.mng}</span></td>
+      <td>${g.daysSet.size} día(s)</td>
+      <td><strong>${g.totalKms.toLocaleString('es-CL')} km</strong></td>
+      <td>${g.payCount ? `<span class="badge b-ok" style="font-size:12px;">💰 ${g.payCount} Viático(s)</span>` : '0'}</td>
+      <td>${g.alarmCount ? `<span class="badge b-err">🚨 ${g.alarmCount} Alarma(s) >400km</span>` : '0'}</td>
+      <td>${g.nullCount ? `<span class="badge b-muted">🚫 ${g.nullCount} Anulado(s)</span>` : '0'}</td>
+      <td>${g.payDates.length ? g.payDates.join(", ") : '—'}</td>
+    </tr>
+  `).join("");
+}
+
+function exportViaticosExcel() {
+  if (typeof XLSX === "undefined") return alert("SheetJS no disponible.");
+  const wb = XLSX.utils.book_new();
+  const days = getDaysInRange();
+  const detail = [];
+  days.forEach(d => {
+    (dayAuditCache[d]?.trips || []).forEach(t => {
+      if (t.viaticoStatus === "PAY" || t.viaticoStatus === "ALARM_400" || t.viaticoStatus === "NULL" || (t.rawKms !== null && t.rawKms >= 200)) {
+        detail.push({
+          Fecha: isoToDMY(t.date),
+          "FedEx ID": t.fedexId,
+          Courier: t.courier,
+          Manager: t.mng,
+          ASN: t.asn,
+          Patente: t.patente,
+          "OD Inicial": t.odStart ?? "SIN OD",
+          "OD Final": t.odEnd ?? "",
+          "Kms Calculados": t.kms !== null ? t.kms : (t.rawKms ?? ""),
+          "Estado Viático": t.viaticoStatus === "PAY" ? "PAGA VIATICO" : (t.viaticoStatus === "ALARM_400" ? "ALARMA >400 KM" : "NULO / NO PAGA"),
+          "Nota Auditoría": t.ov?.note || ""
+        });
+      }
+    });
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detail), "Viaticos_Detalle");
+  XLSX.writeFile(wb, `Viaticos_VAPA_${rangeFromDate}_a_${rangeToDate}.xlsx`);
+}
+
+// ============================================================================
+// 6. RESTO DE VISTAS (TABLA 12 COLS, ACTA, MATRIZ DIARIO, FLOTA, COURIER, BBDD)
+// ============================================================================
+function renderRawTable() {
+  const m = document.getElementById("mngSelector").value;
+  const q = document.getElementById("rawSearch").value.trim().toLowerCase();
+  const list = (dayAuditCache[activeDate]?.classic12 || []).filter(r => {
+    if (m !== "ALL" && r.mng !== m) return false;
+    if (q && !(`${r.courierName} ${r.fedexId} ${r.asn} ${r.patente} ${r.detalle} ${r.issue}`).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById("rawBody").innerHTML = list.map(r => {
+    const mech = (r.issue || r.overrideName) ? `<b>${r.issue}</b> ${r.overrideName ? '· Override: ' + r.overrideName : ''}` : "—";
+    return `
+      <tr class="${r.detalle ? 'row-err' : ''}">
+        <td>${isoToDMY(r.timestamp.slice(0, 10))}</td>
+        <td>${r.timestamp.slice(11, 16)}</td>
+        <td><strong>${r.hrsFormatted}</strong></td>
+        <td><code>${r.asn}</code></td>
+        <td><strong>${r.patente}</strong></td>
+        <td>${r.vType}</td>
+        <td>${r.iType}</td>
+        <td>${r.od !== null ? r.od.toLocaleString('es-CL') : '<b style="color:var(--red)">SIN OD</b>'}</td>
+        <td><strong>${r.kmsFormatted !== "" ? r.kmsFormatted : ""}</strong></td>
+        <td><code>${r.fedexId}</code></td>
+        <td><strong>${r.courierName}</strong></td>
+        <td>${r.detalle ? `<span class="badge b-err">${r.detalle}</span>` : ""}</td>
+        <td>${mech}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function filterActaTeam(team) {
+  actaList.forEach(a => { a.include = (team === "ALL" || a.mng === team); });
+  document.getElementById("actaRevSelect").value = team === "JC" ? "JC" : (team === "FG" ? "FG" : "AMBOS");
+  renderActaEditor();
+}
+
+function renderActaEditor() {
+  document.getElementById("actaSelectorBody").innerHTML = actaList.map((a, i) => `
+    <tr>
+      <td style="text-align:center;"><input type="checkbox" ${a.include ? 'checked' : ''} onchange="actaList[${i}].include=this.checked; syncActaPrint();" /></td>
+      <td><code>${a.fedexId}</code></td>
+      <td><strong>${a.name}</strong></td>
+      <td><span class="badge b-info">${a.mng}</span></td>
+      <td><input type="text" style="width:100%;" value="${(a.customText ?? a.errors.join(' | ')).replace(/"/g, '&quot;')}" oninput="actaList[${i}].customText=this.value; syncActaPrint();" /></td>
+    </tr>
+  `).join("");
+  syncActaPrint();
+}
+
+function syncActaPrint() {
+  document.getElementById("printFecha").textContent = isoToDMY(activeDate);
+  const rev = document.getElementById("actaRevSelect").value;
+  const fg = (rev === "FG" || rev === "AMBOS") ? "☑" : "☐";
+  const jc = (rev === "JC" || rev === "AMBOS") ? "☑" : "☐";
+  const ot = (rev === "OTRO") ? "☑" : "☐";
+  document.getElementById("printRevisor").innerHTML = `${fg} Francisco Gonzalez &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${jc} Juan Carlos Leal &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${ot} Otro`;
+
+  const inc = actaList.filter(a => a.include);
+  document.getElementById("badgeActa").textContent = inc.length;
+  const total = Math.max(15, inc.length);
+  let html = "";
+  for (let i = 0; i < total; i++) {
+    const it = inc[i];
+    const errTxt = it ? (it.customText ?? it.errors.join(" | ")) : "";
+    html += `<tr style="height:27px;"><td style="text-align:center;font-weight:700;">${i + 1}</td><td style="text-align:center;">${it ? it.fedexId : ""}</td><td style="font-weight:600;">${it ? it.name : ""}</td><td style="font-size:11px;">${errTxt}</td><td></td></tr>`;
+  }
+  document.getElementById("printActaRows").innerHTML = html;
+}
+
+function getDiarioCell(id, c, dayIso) {
+  const k = `${dayIso}_${id}`;
+  if (DIARIO_OV[k]) return DIARIO_OV[k];
+  const evs = DAYS_DB[dayIso] || [];
+  const mine = evs.filter(r => Number(r[5]) === id);
+  if (mine.length > 0) {
+    const hasAsnErr = mine.some(r => !VEHICLES[Number(r[1])] || r[10]);
+    return hasAsnErr ? "VIR M" : String(id);
+  }
+  if (c.hist && c.hist[dayIso]) return c.hist[dayIso];
+  if (c.defaultStatus && c.defaultStatus !== "ACTIVO") return c.defaultStatus;
+  return "A";
+}
+
+function setDiarioCell(dayIso, id, val) {
+  DIARIO_OV[`${dayIso}_${id}`] = val;
+  persistAll();
+  renderDiarioMatrix();
+  renderBbddTables();
+}
+
+function renderDiarioMatrix() {
+  const useDays = getDaysInRange();
+  const roster = Object.entries(COURIERS).filter(([_, c]) => c.diario > 0).sort((a, b) => a[1].diario - b[1].diario);
+
+  document.getElementById("diarioHead").innerHTML = `<tr><th>N°</th><th>Courier</th><th>ID</th><th>Mng</th>${useDays.map(d => `<th style="${d===activeDate?'background:#EFF6FF':''}">${d.slice(8,10)}-${d.slice(5,7)}</th>`).join("")}<th>Novedad / Reintegro</th></tr>`;
+
+  const pcts = useDays.map(d => {
+    let aus = 0;
+    roster.forEach(([idStr, c]) => { if (["V", "L", "A"].includes(getDiarioCell(Number(idStr), c, d))) aus++; });
+    return roster.length ? (100 - (aus / roster.length) * 100) : 100;
+  });
+  const avgPct = (pcts.reduce((a, b) => a + b, 0) / (pcts.length || 1)).toFixed(1);
+
+  let cV = 0, cL = 0, cA = 0, cOk = 0;
+  document.getElementById("diarioBody").innerHTML = roster.map(([idStr, c]) => {
+    const id = Number(idStr);
+    const curActiveSt = getDiarioCell(id, c, activeDate);
+    if (curActiveSt === "V") cV++; else if (curActiveSt === "L") cL++; else if (curActiveSt === "A") cA++; else if (curActiveSt === String(id) || curActiveSt === "VIR M") cOk++;
+
+    const tds = useDays.map(d => {
+      const st = getDiarioCell(id, c, d);
+      if (d === activeDate) {
+        const opts = [String(id), "VIR M", "V", "L", "A", "HANDLER", "sin salida", "SIN EVIR"].map(o => `<option value="${o}" ${st===o?'selected':''}>${o===String(id)?id+' (OK)':o}</option>`).join("");
+        return `<td style="background:#EFF6FF;"><select onchange="setDiarioCell('${d}', ${id}, this.value)" style="font-weight:700;">${opts}</select></td>`;
+      }
+      const bCls = st === "VIR M" ? "b-err" : (["V","L","A"].includes(st) ? "b-warn" : (st === String(id) ? "b-ok" : "b-info"));
+      return `<td><span class="badge ${bCls}">${st}</span></td>`;
+    }).join("");
+
+    let note = "—";
+    const idx = useDays.indexOf(activeDate);
+    if (idx > 0) {
+      const prevSt = getDiarioCell(id, c, useDays[idx - 1]);
+      if (["V", "L"].includes(prevSt) && (curActiveSt === String(id) || curActiveSt === "VIR M")) {
+        note = `<span class="badge b-ok">↩ Reintegro ${prevSt === 'V' ? 'Vacaciones' : 'Licencia'}</span>`;
+      }
+    }
+    return `<tr><td>${c.diario}</td><td><strong>${c.name}</strong></td><td><code>${id}</code></td><td><span class="badge b-info">${c.mng}</span></td>${tds}<td>${note}</td></tr>`;
+  }).join("");
+
+  const todayPct = roster.length ? (100 - ((cV + cL + cA) / roster.length) * 100).toFixed(1) : "100.0";
+  document.getElementById("diarioKpis").innerHTML = `
+    <div class="kpi-card ok"><div class="kpi-label">Titulares en Ruta (${isoToDMY(activeDate)})</div><div class="kpi-val">${cOk} / ${roster.length}</div><div class="kpi-sub">Con evento EVIR registrado</div></div>
+    <div class="kpi-card"><div class="kpi-label">% Asistencia Día Activo</div><div class="kpi-val">${todayPct}%</div><div class="kpi-sub">${cV} Vac. · ${cL} Lic. · ${cA} Aus.</div></div>
+    <div class="kpi-card ok"><div class="kpi-label">Promedio en Rango (${useDays.length} días)</div><div class="kpi-val">${avgPct}%</div><div class="kpi-sub">Acotado a ${isoToDMY(rangeFromDate)} – ${isoToDMY(rangeToDate)}</div></div>
+  `;
+
+  const activeIds = [...new Set((dayAuditCache[activeDate]?.rawRows || []).map(r => r.fedexId))];
+  const extras = activeIds.filter(id => !(COURIERS[id] && COURIERS[id].diario > 0));
+  document.getElementById("extraDriversAlert").innerHTML = extras.length ? `
+    <div class="banner-shield"><div><strong>⚠️ Conductores en ruta hoy fuera de los titulares de Matriz Diario:</strong> ${extras.map(id => `<code>${id}</code> <b>${COURIERS[id]?.name || 'No en BBDD'}</b>`).join(", ")}</div></div>
+  ` : "";
+}
+
+function renderFlotaTable() {
+  const f = document.getElementById("flotaFilter").value;
+  const q = document.getElementById("flotaSearch").value.trim().toLowerCase();
+  const byAsn = {};
+  (dayAuditCache[activeDate]?.trips || []).forEach(t => { if (!byAsn[t.asn]) byAsn[t.asn] = []; byAsn[t.asn].push(t); });
+
+  const items = Object.entries(VEHICLES).map(([asnStr, v]) => {
+    const asn = Number(asnStr);
+    const uses = byAsn[asn] || [];
+    const kms = uses.reduce((s, u) => s + (u.kms || 0), 0);
+    const maxOd = uses.reduce((m, u) => Math.max(m, u.odEnd || u.odStart || 0), v.refOd || 0);
+    const mech = uses.filter(u => u.isMech).map(u => u.mechText).join(" | ");
+    return { asn, ...v, uses, kms, maxOd, mech };
+  });
+
+  const used = items.filter(x => x.uses.length > 0).length;
+  const shared = items.filter(x => x.uses.length > 1).length;
+  document.getElementById("flotaKpis").innerHTML = `
+    <div class="kpi-card ok"><div class="kpi-label">Móviles Operativos (${isoToDMY(activeDate)})</div><div class="kpi-val">${used} / ${items.length}</div><div class="kpi-sub">Con inspección EVIR</div></div>
+    <div class="kpi-card"><div class="kpi-label">Móviles Sin Uso Hoy</div><div class="kpi-val">${items.length - used}</div><div class="kpi-sub">Reserva / Taller / STGO</div></div>
+    <div class="kpi-card ${shared ? 'warn' : 'ok'}"><div class="kpi-label">Móviles Compartidos Hoy</div><div class="kpi-val">${shared}</div><div class="kpi-sub">2+ couriers sin sobrescribir</div></div>
+  `;
+
+  const filtered = items.filter(e => {
+    if (f === "USED" && !e.uses.length) return false;
+    if (f === "UNUSED" && e.uses.length) return false;
+    if (f === "SHARED" && e.uses.length <= 1) return false;
+    if (f === "VAPA" && !(e.flota.includes("VAPA") || e.flota.includes("ELECTRICA"))) return false;
+    if (q && !(`${e.asn} ${e.patente} ${e.flota}`).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById("flotaBody").innerHTML = filtered.map(e => {
+    const st = e.uses.length > 1 ? `<span class="badge b-purple">🔄 COMPARTIDO (${e.uses.length})</span>` : (e.uses.length === 1 ? `<span class="badge b-ok">🟢 EN USO</span>` : `<span class="badge" style="background:#F1F5F9;color:#64748B;">SIN USAR</span>`);
+    const drv = e.uses.length ? e.uses.map(u => `<b>${u.courier}</b> (${u.preTime.slice(0,5)}–${u.postTime.slice(0,5)}, ${u.kms ?? '?'} km)`).join(" · ") : "—";
+    return `<tr class="${e.mech ? 'row-warn' : ''}"><td><code>${e.asn}</code></td><td><strong>${e.patente}</strong></td><td>${e.flota}</td><td>${e.body || '—'}</td><td>${st}</td><td>${drv}</td><td>${e.uses.length ? e.kms + ' km' : '—'}</td><td>${e.maxOd ? e.maxOd.toLocaleString('es-CL') : '—'}</td><td>${e.mech ? `<span class="badge b-err">${e.mech}</span>` : '—'}</td></tr>`;
+  }).join("");
+}
+
+function renderVehicleHistory() {
+  const asn = Number(document.getElementById("vehHistorySelect").value);
+  const v = VEHICLES[asn];
+  const allTrips = [];
+  getDaysInRange().forEach(d => {
+    (dayAuditCache[d]?.trips || []).filter(t => t.asn === asn).forEach(t => allTrips.push(t));
+  });
+
+  let prevEnd = null;
+  document.getElementById("vehHistoryBody").innerHTML = allTrips.length ? allTrips.map(t => {
+    let gapHtml = t.flags.map(f => `<span class="badge b-${f.cls}">${f.text}</span>`).join(" ") || `<span class="badge b-ok">Continuidad OK</span>`;
+    if (prevEnd !== null && t.odStart !== null && Math.abs(t.odStart - prevEnd) > 2) {
+      const gap = t.odStart - prevEnd;
+      gapHtml += ` <span class="badge b-warn">Δ ${gap > 0 ? '+'+gap : gap} km sin EVIR entre cierres</span>`;
+    }
+    if (t.odEnd !== null) prevEnd = t.odEnd;
+    return `
+      <tr>
+        <td><strong>${isoToDMY(t.date)}</strong></td>
+        <td><strong>${v ? v.patente : asn}</strong> (<code>${asn}</code>)</td>
+        <td><strong>${t.courier}</strong></td>
+        <td><code>${t.fedexId}</code></td>
+        <td>${t.preTime}</td>
+        <td>${t.postTime}</td>
+        <td>${t.odStart !== null ? t.odStart.toLocaleString('es-CL') : '<b style="color:var(--red)">SIN OD</b>'}</td>
+        <td>${t.odEnd !== null ? t.odEnd.toLocaleString('es-CL') : '—'}</td>
+        <td>${t.kms !== null ? `<strong>${t.kms} km</strong>` : '—'}</td>
+        <td>${gapHtml}</td>
+      </tr>
+    `;
+  }).join("") : `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">Sin registros EVIR para esta patente en el rango seleccionado.</td></tr>`;
+}
+
+function renderCourierHistory() {
+  const fid = Number(document.getElementById("courierHistorySelect").value);
+  const c = COURIERS[fid];
+  const myTrips = [];
+  getDaysInRange().forEach(d => {
+    (dayAuditCache[d]?.trips || []).filter(t => t.fedexId === fid).forEach(t => myTrips.push(t));
+  });
+
+  const totKms = myTrips.reduce((s, t) => s + (t.kms || 0), 0);
+  const totSec = myTrips.reduce((s, t) => s + (t.durSec || 0), 0);
+  const viaticosCnt = myTrips.filter(t => t.viaticoStatus === "PAY").length;
+  const errCnt = myTrips.filter(t => t.isAsnErr || t.isOdErr || t.isLatePre).length;
+
+  document.getElementById("courierIndivKpis").innerHTML = `
+    <div class="kpi-card ok"><div class="kpi-label">Tramos en Rango</div><div class="kpi-val">${myTrips.length}</div><div class="kpi-sub">${c ? c.name : fid}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Kilómetros en Rango</div><div class="kpi-val">${totKms.toLocaleString('es-CL')} km</div><div class="kpi-sub">Tiempo: ${fmtHM(totSec)} hrs</div></div>
+    <div class="kpi-card ok"><div class="kpi-label">Viáticos Devengados (≥200 km)</div><div class="kpi-val">${viaticosCnt}</div><div class="kpi-sub">En el rango activo</div></div>
+    <div class="kpi-card ${errCnt ? 'danger' : 'ok'}"><div class="kpi-label">Incidencias EVIR</div><div class="kpi-val">${errCnt}</div><div class="kpi-sub">Control de reincidencia</div></div>
+  `;
+
+  document.getElementById("courierHistoryBody").innerHTML = myTrips.length ? myTrips.map(t => {
+    const badges = t.flags.length ? t.flags.map(f => `<span class="badge b-${f.cls}">${f.text}</span>`).join(" ") : `<span class="badge b-ok">✓ OK</span>`;
+    return `
+      <tr class="${(t.isAsnErr || t.isOdErr || t.isLatePre) ? 'row-err' : (t.viaticoStatus === 'PAY' ? 'row-ok' : '')}">
+        <td><strong>${isoToDMY(t.date)}</strong></td>
+        <td><strong>${t.courier}</strong></td>
+        <td><code>${t.asn}</code></td>
+        <td><strong>${t.patente}</strong></td>
+        <td>${t.preTime}</td>
+        <td>${t.postTime}</td>
+        <td>${fmtHM(t.durSec)}</td>
+        <td>${t.odStart !== null ? t.odStart.toLocaleString('es-CL') : '<b style="color:var(--red)">SIN OD</b>'}</td>
+        <td>${t.odEnd !== null ? t.odEnd.toLocaleString('es-CL') : '—'}</td>
+        <td>${t.kms !== null ? `<strong>${t.kms} km</strong>` : (t.rawKms !== null ? `<b style="color:var(--red)">🚨 ${t.rawKms} km</b>` : '—')}</td>
+        <td>${badges}</td>
+        <td><button class="btn btn-light btn-sm" onclick="openOdModal('${t.date}', ${t.fedexId}, ${t.asn})">✏️ Editar</button></td>
+      </tr>
+    `;
+  }).join("") : `<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:16px;">Este colaborador no registra eventos EVIR en el rango de fechas seleccionado.</td></tr>`;
+}
+
+// ============================================================================
+// 7. MANTENEDOR BBDD: COURIERS (EDITAR / ELIMINAR / V-L-A) Y GESTOR DE DÍAS
+// ============================================================================
+function renderBbddTables() {
+  // Tabla de días cargados
+  const days = Object.keys(DAYS_DB).sort().reverse();
+  document.getElementById("bbddDaysBody").innerHTML = days.map(d => {
+    const aud = dayAuditCache[d];
+    const nEv = (DAYS_DB[d] || []).length;
+    const nC = aud ? new Set(aud.trips.map(t => t.fedexId)).size : 0;
+    const nT = aud ? aud.trips.length : 0;
+    const kms = aud ? aud.trips.reduce((s, t) => s + (t.kms || 0), 0) : 0;
+    const nViat = aud ? aud.trips.filter(t => t.viaticoStatus === "PAY").length : 0;
+    const nAlrm = aud ? aud.trips.filter(t => t.viaticoStatus === "ALARM_400").length : 0;
+    return `
+      <tr class="${d === activeDate ? 'row-ok' : ''}">
+        <td><strong>${isoToDMY(d)}</strong> ${d === activeDate ? '<span class="badge b-purple">ACTIVO</span>' : ''}</td>
+        <td>${nEv} eventos</td>
+        <td>${nC} couriers</td>
+        <td>${nT} tramos</td>
+        <td><strong>${kms.toLocaleString('es-CL')} km</strong></td>
+        <td>${nViat ? `<span class="badge b-ok">💰 ${nViat}</span>` : '0'}</td>
+        <td>${nAlrm ? `<span class="badge b-err">🚨 ${nAlrm}</span>` : '0'}</td>
+        <td>
+          <button class="btn btn-light btn-sm" onclick="changeDate('${d}')">👁️ Ver Día</button>
+          <button class="btn btn-red btn-sm" onclick="deleteDayByIso('${d}')">🗑️ Eliminar Día</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  // Tabla de Colaboradores
+  const cf = document.getElementById("bbddCourierFilter").value;
+  const cq = document.getElementById("bbddCourierSearch").value.trim().toLowerCase();
+  const entries = Object.entries(COURIERS).sort((a, b) => {
+    const da = a[1].diario || 9999, db = b[1].diario || 9999;
+    return da !== db ? da - db : a[1].name.localeCompare(b[1].name);
+  });
+  document.getElementById("countCouriersBbdd").textContent = entries.length;
+
+  const filteredC = entries.filter(([idStr, c]) => {
+    const st = getDiarioCell(Number(idStr), c, activeDate);
+    if (cf === "DIARIO" && !(c.diario > 0)) return false;
+    if (cf === "EXTRA" && c.diario > 0) return false;
+    if (cf === "VLA" && !["V", "L", "A"].includes(st)) return false;
+    if (cq && !(`${c.name} ${idStr} ${c.mng}`).toLowerCase().includes(cq)) return false;
+    return true;
+  });
+
+  document.getElementById("bbddCouriersBody").innerHTML = filteredC.map(([idStr, c]) => {
+    const id = Number(idStr);
+    const st = getDiarioCell(id, c, activeDate);
+    const opts = [
+      { v: String(id), l: "🟢 En Ruta (OK)" },
+      { v: "V", l: "🏖️ V - Vacaciones" },
+      { v: "L", l: "🏥 L - Licencia Médica" },
+      { v: "A", l: "❌ A - Ausente" },
+      { v: "HANDLER", l: "📦 HANDLER" },
+      { v: "sin salida", l: "⏸️ sin salida" },
+      { v: "VIR M", l: "⚠️ VIR M (Error ASN)" }
+    ];
+    return `
+      <tr>
+        <td>${c.diario > 0 ? `<strong>#${c.diario}</strong>` : '<span class="badge b-muted">General</span>'}</td>
+        <td><code>${id}</code></td>
+        <td><strong>${c.name}</strong></td>
+        <td><span class="badge b-info">${c.mng || 'S/A'}</span></td>
+        <td>${c.diario > 0 ? 'Titular Diario' : 'BBDD / Handler'}</td>
+        <td>
+          <select onchange="setDiarioCell('${activeDate}', ${id}, this.value)" style="font-weight:700;">
+            ${opts.map(o => `<option value="${o.v}" ${st === o.v ? 'selected' : ''}>${o.l}</option>`).join("")}
+          </select>
+        </td>
+        <td>
+          <button class="btn btn-light btn-sm" onclick="applyStatusToRange(${id}, 'V')" title="Marcar Vacaciones en todo el rango">🏖️ V</button>
+          <button class="btn btn-light btn-sm" onclick="applyStatusToRange(${id}, 'L')" title="Marcar Licencia en todo el rango">🏥 L</button>
+          <button class="btn btn-light btn-sm" onclick="applyStatusToRange(${id}, 'A')" title="Marcar Ausente en todo el rango">❌ A</button>
+        </td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-purple btn-sm" onclick="editCourierInForm(${id})">✏️ Editar</button>
+          <button class="btn btn-red btn-sm" onclick="deleteCourier(${id})">🗑️ Eliminar</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function editCourierInForm(id) {
+  const c = COURIERS[id];
+  if (!c) return;
+  document.getElementById("inCId").value = id;
+  document.getElementById("inCName").value = c.name;
+  document.getElementById("inCMng").value = c.mng || "S/A";
+  document.getElementById("inCDiario").value = c.diario > 0 ? "1" : "0";
+  const st = getDiarioCell(id, c, activeDate);
+  document.getElementById("inCStatus").value = ["V", "L", "A", "HANDLER", "sin salida"].includes(st) ? st : "ACTIVO";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function clearCourierForm() {
+  document.getElementById("inCId").value = "";
+  document.getElementById("inCName").value = "";
+  document.getElementById("inCMng").value = "JC";
+  document.getElementById("inCDiario").value = "1";
+  document.getElementById("inCStatus").value = "ACTIVO";
+}
+
+function applyStatusToRange(id, statusVal) {
+  const c = COURIERS[id];
+  if (!c) return;
+  const days = getDaysInRange();
+  if (!confirm(`¿Asignar estado "${statusVal}" a ${c.name} desde ${isoToDMY(rangeFromDate)} hasta ${isoToDMY(rangeToDate)} (${days.length} días)?`)) return;
+  days.forEach(d => {
+    DIARIO_OV[`${d}_${id}`] = statusVal === "ACTIVO" ? String(id) : statusVal;
+  });
+  persistAll();
+  renderEverything();
+}
+
+function saveCourier() {
+  const id = Number(document.getElementById("inCId").value);
+  const name = document.getElementById("inCName").value.trim().toUpperCase();
+  const mng = document.getElementById("inCMng").value;
+  const inD = Number(document.getElementById("inCDiario").value);
+  const st = document.getElementById("inCStatus").value;
+  const scope = document.getElementById("inCStatusScope").value;
+
+  if (!id || !name) return alert("Ingresa FedEx ID y Nombre Completo.");
+  const maxN = Math.max(0, ...Object.values(COURIERS).map(c => c.diario || 0));
+  const existing = COURIERS[id] || { hist: {} };
+
+  COURIERS[id] = {
+    ...existing,
+    name,
+    mng,
+    diario: inD ? (existing.diario > 0 ? existing.diario : maxN + 1) : 0,
+    defaultStatus: scope === "DEFAULT" ? st : (existing.defaultStatus || "ACTIVO")
+  };
+
+  const cellVal = st === "ACTIVO" ? String(id) : st;
+  if (scope === "ACTIVE_DAY" || scope === "DEFAULT") {
+    DIARIO_OV[`${activeDate}_${id}`] = cellVal;
+  } else if (scope === "RANGE") {
+    getDaysInRange().forEach(d => { DIARIO_OV[`${d}_${id}`] = cellVal; });
+  }
+
+  persistAll();
+  rebuildAllAudits();
+  alert(`Colaborador ${name} (${id}) guardado correctamente.`);
+}
+
+function deleteCourier(id) {
+  const c = COURIERS[id];
+  if (!c) return;
+  if (!confirm(`¿Estás seguro de eliminar a ${c.name} (ID: ${id}) de la Base de Datos?`)) return;
+  delete COURIERS[id];
+  // Re-indexar correlativo de Matriz Diario sin huecos
+  const diarios = Object.entries(COURIERS).filter(([_, x]) => x.diario > 0).sort((a, b) => a[1].diario - b[1].diario);
+  diarios.forEach(([_, x], i) => { x.diario = i + 1; });
+  persistAll();
+  rebuildAllAudits();
+}
+
+function saveVehicle() {
+  const asn = Number(document.getElementById("inVAsn").value);
+  const patente = document.getElementById("inVPat").value.trim().toUpperCase();
+  const flota = document.getElementById("inVFlota").value.trim().toUpperCase();
+  const body = document.getElementById("inVBody").value.trim().toUpperCase();
+  if (!asn || !patente) return alert("Ingresa ASN y Patente.");
+  VEHICLES[asn] = { ...(VEHICLES[asn] || { refOd: 0 }), patente, flota, body };
+  persistAll();
+  rebuildAllAudits();
+  alert(`Vehículo ${patente} (ASN ${asn}) actualizado en BBDD.`);
+}
+
+// ============================================================================
+// 8. IMPORTACIÓN INTELIGENTE MULTI-DÍA (.XLSX / .CSV) Y EXPORTACIÓN
+// ============================================================================
+document.getElementById("xlsxUpload").addEventListener("change", e => {
+  Array.from(e.target.files).forEach(readRawEvirExcel);
+  e.target.value = "";
+});
+const dzEl = document.getElementById("dropZone");
+dzEl.addEventListener("dragover", e => { e.preventDefault(); dzEl.classList.add("dragover"); });
+dzEl.addEventListener("dragleave", () => dzEl.classList.remove("dragover"));
+dzEl.addEventListener("drop", e => {
+  e.preventDefault(); dzEl.classList.remove("dragover");
+  Array.from(e.dataTransfer.files).forEach(readRawEvirExcel);
+});
+
+function excelSerialToIsoDate(serial) {
+  const utcDays = Math.floor(serial - 25569);
+  const d = new Date(utcDays * 86400 * 1000);
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
+}
+
+function excelFractionToHMS(frac) {
+  const totalSec = Math.round((frac - Math.floor(frac)) * 86400);
+  const h = Math.floor(totalSec / 3600) % 24;
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const p = n => String(n).padStart(2, "0");
+  return `${p(h)}:${p(m)}:${p(s)}`;
+}
+
+function normalizeDatePart(val) {
+  if (!val && val !== 0) return "";
+  const p = n => String(n).padStart(2, "0");
+  if (val instanceof Date && !isNaN(val)) {
+    return `${val.getFullYear()}-${p(val.getMonth() + 1)}-${p(val.getDate())}`;
+  }
+  if (typeof val === "number" && val > 20000) {
+    return excelSerialToIsoDate(val);
+  }
+  const s = String(val).trim();
+  // YYYY-MM-DD
+  const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (mIso) return `${mIso[1]}-${p(mIso[2])}-${p(mIso[3])}`;
+  // DD/MM/YYYY or DD-MM-YYYY
+  const mDmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+  if (mDmy) {
+    const d1 = Number(mDmy[1]), d2 = Number(mDmy[2]), yr = mDmy[3];
+    if (d1 > 12) return `${yr}-${p(d2)}-${p(d1)}`;
+    return `${yr}-${p(d2)}-${p(d1)}`;
+  }
+  return "";
+}
+
+function normalizeTimePart(val) {
+  if (val === "" || val === null || val === undefined) return "08:00:00";
+  const p = n => String(n).padStart(2, "0");
+  if (val instanceof Date && !isNaN(val)) {
+    return `${p(val.getHours())}:${p(val.getMinutes())}:${p(val.getSeconds())}`;
+  }
+  if (typeof val === "number") {
+    return excelFractionToHMS(val);
+  }
+  const s = String(val).trim();
+  const mTime = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (mTime) return `${p(mTime[1])}:${p(mTime[2])}:${p(mTime[3] || "00")}`;
+  return "08:00:00";
+}
+
+function extractFullTimestamp(r) {
+  const rawTs = r["Local Timestamp (non-DST)"] || r["Timestamp"] || r["Fecha Hora"] || "";
+  const p = n => String(n).padStart(2, "0");
+
+  if (rawTs !== "") {
+    if (rawTs instanceof Date && !isNaN(rawTs)) {
+      return `${rawTs.getFullYear()}-${p(rawTs.getMonth()+1)}-${p(rawTs.getDate())} ${p(rawTs.getHours())}:${p(rawTs.getMinutes())}:${p(rawTs.getSeconds())}`;
+    }
+    if (typeof rawTs === "number" && rawTs > 20000) {
+      return `${excelSerialToIsoDate(rawTs)} ${excelFractionToHMS(rawTs)}`;
+    }
+    const s = String(rawTs).trim().replace("T", " ");
+    const datePart = normalizeDatePart(s.split(" ")[0]);
+    const timePart = normalizeTimePart(s.split(" ")[1] || "08:00:00");
+    if (datePart) return `${datePart} ${timePart}`;
+  }
+
+  // Caso Archivos Masivos de 12 Columnas donde "Fecha" y "Hora" vienen en columnas separadas
+  const fCol = r["Fecha"] ?? r["Date"] ?? "";
+  const hCol = r["Hora"] ?? r["Time"] ?? "";
+  if (fCol !== "") {
+    const dStr = normalizeDatePart(fCol);
+    let tStr = "08:00:00";
+    if (hCol !== "") {
+      tStr = normalizeTimePart(hCol);
+    } else if (fCol instanceof Date) {
+      tStr = normalizeTimePart(fCol);
+    }
+    if (dStr) return `${dStr} ${tStr}`;
+  }
+  return "";
+}
+
+function readRawEvirExcel(file) {
+  if (typeof XLSX === "undefined") return alert("SheetJS requiere conexión a internet para procesar archivos.");
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try {
+      const wb = XLSX.read(new Uint8Array(evt.target.result), { type: "array", cellDates: true });
+      const sh = wb.SheetNames.includes("Export") ? "Export" : wb.SheetNames[0];
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sh], { defval: "" });
+
+      const groupedByDate = {};
+      let totalParsed = 0;
+
+      rows.forEach(r => {
+        const fid = Number(r["FedEx ID"] || r["FedExID"] || r["ID"] || 0);
+        const asn = Number(r["Vehicle Number"] || r["ASN"] || 0);
+        const tsStr = extractFullTimestamp(r);
+        if (!fid || !asn || !tsStr || tsStr.length < 10) return;
+
+        const dayIso = tsStr.slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dayIso)) return;
+
+        // Auto-enriquecer nombre de courier o patente si viene en archivo masivo y no existe en BBDD
+        const cNameInFile = String(r["Courier"] || r["Nombre"] || "").trim().toUpperCase();
+        if (cNameInFile && !cNameInFile.startsWith("#") && !COURIERS[fid]) {
+          COURIERS[fid] = { name: cNameInFile, mng: "S/A", diario: 0, hist: {} };
+        }
+        const patInFile = String(r["Patente"] || "").trim().toUpperCase();
+        if (patInFile && !patInFile.startsWith("#") && !VEHICLES[asn]) {
+          VEHICLES[asn] = { patente: patInFile, flota: "VAPA", body: "", refOd: 0 };
+        }
+
+        const rawOd = r["Odometer"] !== undefined && r["Odometer"] !== "" ? r["Odometer"] : r["OD"];
+        const odVal = (rawOd !== "" && rawOd !== null && rawOd !== undefined && !isNaN(Number(rawOd))) ? Number(rawOd) : null;
+        const iss = [r["Issue Group"], r["Issue"]].filter(Boolean).join(" - ") || String(r["Detalle"] || "");
+
+        const evTuple = [
+          tsStr,
+          asn,
+          String(r["Vehicle Type"] || "").trim(),
+          String(r["Inspection Type"] || "").trim(),
+          odVal,
+          fid,
+          iss,
+          String(r["Issue Status"] || ""),
+          String(r["Maintenance Comments"] || ""),
+          String(r["Override Name"] || "")
+        ];
+
+        if (!groupedByDate[dayIso]) groupedByDate[dayIso] = [];
+        groupedByDate[dayIso].push(evTuple);
+        totalParsed++;
+      });
+
+      const loadedDates = Object.keys(groupedByDate).sort();
+      if (!loadedDates.length) {
+        return alert("No se detectaron filas válidas con Fecha, FedEx ID y Vehicle Number/ASN en " + file.name);
+      }
+
+      loadedDates.forEach(d => {
+        DAYS_DB[d] = groupedByDate[d];
+      });
+
+      activeDate = loadedDates[loadedDates.length - 1];
+      rangeFromDate = loadedDates[0];
+      rangeToDate = loadedDates[loadedDates.length - 1];
+      persistAll();
+      rebuildAllAudits();
+
+      if (loadedDates.length > 1) {
+        alert(`✅ Archivo Masivo cargado con éxito:\n• ${totalParsed} eventos EVIR procesados\n• Separados automáticamente en ${loadedDates.length} días individuales (${isoToDMY(loadedDates[0])} al ${isoToDMY(loadedDates[loadedDates.length - 1])}).`);
+      }
+    } catch (err) {
+      alert("Error al leer el archivo: " + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function exportFullExcel() {
+  if (typeof XLSX === "undefined") return alert("SheetJS no disponible.");
+  const wb = XLSX.utils.book_new();
+  const audit = dayAuditCache[activeDate];
+  if (!audit) return;
+
+  // Pestaña 1: Tabla Clásica 12 Columnas
+  const s1 = audit.classic12.map(r => ({
+    Fecha: isoToDMY(r.timestamp.slice(0, 10)), Hora: r.timestamp.slice(11, 16), "Hrs Trab": r.hrsFormatted,
+    ASN: r.asn, Patente: r.patente, "Vehicle Type": r.vType, "Inspection Type": r.iType,
+    OD: r.od ?? "", Kms: r.kmsFormatted, "FedEx ID": r.fedexId, Courier: r.courierName, Detalle: r.detalle
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s1), "Tabla_EVIR_12Cols");
+
+  // Pestaña 2: Tramos Auditados Día Activo
+  const s2 = audit.trips.map(t => ({
+    Fecha: isoToDMY(activeDate), Courier: t.courier, "FedEx ID": t.fedexId, Manager: t.mng,
+    ASN: t.asn, Patente: t.patente, Flota: t.flota, "Pre-Trip": t.preTime, "Post-Trip": t.postTime,
+    "Hrs Ruta": fmtHM(t.durSec), "OD Inicial": t.odStart ?? "SIN OD", "OD Final": t.odEnd ?? "",
+    "Kms Reales": t.kms ?? "", "Estado Viático": t.viaticoStatus,
+    Hallazgos: t.flags.map(f => f.text).join(" | ") || "OK"
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s2), "Tramos_Auditados");
+
+  // Pestaña 3: Viáticos del Rango Seleccionado
+  const sViat = [];
+  getDaysInRange().forEach(d => {
+    (dayAuditCache[d]?.trips || []).forEach(t => {
+      if (t.viaticoStatus === "PAY" || t.viaticoStatus === "ALARM_400" || t.viaticoStatus === "NULL" || (t.rawKms !== null && t.rawKms >= 200)) {
+        sViat.push({
+          Fecha: isoToDMY(t.date), "FedEx ID": t.fedexId, Courier: t.courier, Manager: t.mng,
+          Patente: t.patente, ASN: t.asn, "OD Inicial": t.odStart ?? "", "OD Final": t.odEnd ?? "",
+          Kms: t.kms ?? t.rawKms ?? "",
+          "Estado Pago Viático": t.viaticoStatus === "PAY" ? "PAGA VIATICO" : (t.viaticoStatus === "ALARM_400" ? "ALARMA >400KM" : "NULO"),
+          Nota: t.ov?.note || ""
+        });
+      }
+    });
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sViat), "Viaticos_Rango");
+
+  // Pestaña 4: Acta Oficial Revisión EVIR
+  const s3 = actaList.filter(a => a.include).map((a, i) => ({
+    "N°": i + 1, "FEDEX ID": a.fedexId, NOMBRE: a.name, MNG: a.mng,
+    ERROR: a.customText ?? a.errors.join(" | "), FIRMA: ""
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s3), "Acta_Revision_EVIR");
+
+  // Pestaña 5: Matriz Diario (Rango Seleccionado)
+  const days = getDaysInRange();
+  const roster = Object.entries(COURIERS).filter(([_, c]) => c.diario > 0).sort((a, b) => a[1].diario - b[1].diario);
+  const s4 = roster.map(([idStr, c]) => {
+    const row = { "N°": c.diario, COURIER: c.name, ID: Number(idStr), MNG: c.mng };
+    days.forEach(d => { row[`${d.slice(8,10)}-${d.slice(5,7)}`] = getDiarioCell(Number(idStr), c, d); });
+    return row;
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s4), "Matriz_Diario");
+
+  XLSX.writeFile(wb, `EVIR_VAPA_AUDITADO_${activeDate.replace(/-/g, "")}.xlsx`);
+}
+
+function exportJsonBackup() {
+  const blob = new Blob([JSON.stringify({ COURIERS, VEHICLES, DAYS_DB, DIARIO_OV, VIATICO_OV }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Respaldo_EVIR_VAPA_${activeDate}.json`;
+  a.click();
+}
+
+function importJsonBackup(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const d = JSON.parse(ev.target.result);
+      if (d.COURIERS) COURIERS = d.COURIERS;
+      if (d.VEHICLES) VEHICLES = d.VEHICLES;
+      if (d.DAYS_DB) DAYS_DB = d.DAYS_DB;
+      if (d.DIARIO_OV) DIARIO_OV = d.DIARIO_OV;
+      if (d.VIATICO_OV) VIATICO_OV = d.VIATICO_OV;
+      sanitizeDaysDB();
+      activeDate = Object.keys(DAYS_DB).sort().pop();
+      persistAll();
+      rebuildAllAudits();
+      alert("Respaldo cargado y verificado correctamente.");
+    } catch (err) {
+      alert("Archivo JSON inválido: " + err.message);
+    }
+  };
+  r.readAsText(f);
+}
+
+function factoryReset() {
+  if (!confirm("¿Restaurar todos los datos a los valores de fábrica? Se borrarán los cambios locales no respaldados.")) return;
+  localStorage.removeItem("vapa_pro_couriers");
+  localStorage.removeItem("vapa_pro_vehicles");
+  localStorage.removeItem("vapa_pro_days");
+  localStorage.removeItem("vapa_pro_diario_ov");
+  localStorage.removeItem("vapa_pro_viatico_ov");
+  location.reload();
+}
+
+function openTab(id) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.getElementById("btn-" + id).classList.add("active");
+  document.getElementById("panel-" + id).classList.add("active");
+}
+
+rebuildAllAudits();
+</script>
+</body>
+</html>
