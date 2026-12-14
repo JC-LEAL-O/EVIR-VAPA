@@ -1,7 +1,78 @@
-// Vercel Serverless Function — Conector Oficial Neon PostgreSQL para EVIR Estación VAPA
-// Tablas auto-administradas en Neon:
-//   1) evir_jornadas     (1 fila por fecha YYYY-MM-DD con sus eventos EVIR y conteo)
-//   2) evir_config_state (couriers, vehicles, diario_ov, viatico_ov, holidays, audit_log)
+// Vercel Serverless Function — Conector Oficial Neon PostgreSQL + Control de Acceso por Rol (EVIR Estación VAPA)
+// Roles autorizados:
+//   • ID 3630691 -> ADMINISTRADOR (Control total + BBDD + Eliminación/Restauración)
+//   • ID 4224225 -> USUARIO (Acceso operativo/consulta sujeto a política definida por Administrador)
+
+const crypto = require("crypto");
+
+const AUTHORIZED_USERS = {
+  "3630691": {
+    id: "3630691",
+    role: "ADMIN",
+    name: "Juan Carlos Leal (JC)",
+    saltedHash: "e29203e05d0cad669154237621e07ee6cf3cdc76b9c72d186271c4a83b12092e"
+  },
+  "4224225": {
+    id: "4224225",
+    role: "USER",
+    name: "Usuario EVIR (4224225)",
+    saltedHash: "52f1ab4d973b897a58b889dfac3f99bb50eeda896054f74cb4619c35877334f2"
+  }
+};
+
+function sha256Hex(str) {
+  return crypto.createHash("sha256").update(String(str), "utf8").digest("hex");
+}
+
+function getSigningSecret(connUrl) {
+  return sha256Hex("EVIR_VAPA_TOKEN_SECRET_2026::" + (process.env.EVIR_AUTH_SECRET || connUrl || "VAPA_LOCAL"));
+}
+
+function verifyUserPassword(userId, password) {
+  const cleanId = String(userId || "").trim();
+  const pwd = String(password || "").trim();
+  const profile = AUTHORIZED_USERS[cleanId];
+  if (!profile || !pwd) return null;
+
+  // Permite sobreescribir contraseña vía variable de entorno en Vercel (EVIR_APP_PASSWORD) si se requiere a futuro
+  if (process.env.EVIR_APP_PASSWORD) {
+    const okEnv = crypto.timingSafeEqual(
+      Buffer.from(sha256Hex(pwd)),
+      Buffer.from(sha256Hex(process.env.EVIR_APP_PASSWORD.trim()))
+    );
+    return okEnv ? profile : null;
+  }
+
+  const candidateHash = sha256Hex(`EVIR_SALT_VAPA:${cleanId}:${pwd}`);
+  const ok = crypto.timingSafeEqual(
+    Buffer.from(candidateHash, "hex"),
+    Buffer.from(profile.saltedHash, "hex")
+  );
+  return ok ? profile : null;
+}
+
+function issueAuthToken(profile, secret) {
+  const exp = Date.now() + 12 * 60 * 60 * 1000; // 12 horas
+  const payload = `${profile.id}.${profile.role}.${exp}`;
+  const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+  return { token: `${payload}.${sig}`, expiresAt: exp };
+}
+
+function verifyAuthToken(tokenStr, secret) {
+  if (!tokenStr || typeof tokenStr !== "string") return null;
+  const parts = tokenStr.trim().split(".");
+  if (parts.length !== 4) return null;
+  const [uid, role, expStr, sig] = parts;
+  const profile = AUTHORIZED_USERS[uid];
+  if (!profile || profile.role !== role) return null;
+  const exp = Number(expStr);
+  if (!exp || isNaN(exp) || Date.now() > exp) return null;
+
+  const expectedSig = crypto.createHmac("sha256", secret).update(`${uid}.${role}.${expStr}`).digest("hex");
+  if (sig.length !== expectedSig.length) return null;
+  const valid = crypto.timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expectedSig, "hex"));
+  return valid ? { id: uid, role: profile.role, name: profile.name, exp } : null;
+}
 
 function findNeonConnectionString() {
   const direct =
@@ -13,7 +84,6 @@ function findNeonConnectionString() {
   if (direct && /^postgres(?:ql)?:\/\//i.test(direct.trim())) {
     return { url: direct.trim(), envVar: "DATABASE_URL / POSTGRES_URL" };
   }
-  // Buscar variables con prefijo personalizado creadas por la integración de Neon en Vercel
   for (const [k, v] of Object.entries(process.env || {})) {
     if (
       typeof v === "string" &&
@@ -38,7 +108,6 @@ function maskHostInfo(connUrl) {
   }
 }
 
-// Ejecutor SQL compatible con @neondatabase/serverless y con fallback nativo HTTP Fetch de Neon (/sql)
 async function createSqlRunner(connUrl) {
   try {
     const mod = await import("@neondatabase/serverless");
@@ -49,13 +118,12 @@ async function createSqlRunner(connUrl) {
           const r = await sqlTag.query(queryText, params);
           return Array.isArray(r) ? r : (r && Array.isArray(r.rows) ? r.rows : []);
         }
-        // En @neondatabase/serverless >=0.9, sql(query, params) permite consultas parametrizadas directas
         const r = await sqlTag(queryText, params);
         return Array.isArray(r) ? r : (r && Array.isArray(r.rows) ? r.rows : []);
       };
     }
   } catch (_) {
-    // Fallback automático por HTTP directo al endpoint /sql de Neon si node_modules fue omitido en Vercel Settings
+    // Fallback automático por HTTP directo al endpoint /sql de Neon
   }
 
   const parsed = new URL(connUrl);
@@ -113,7 +181,8 @@ const CONFIG_KEYS_MAP = {
   diario_ov: "DIARIO_OV",
   viatico_ov: "VIATICO_OV",
   holidays: "HOLIDAYS_DB",
-  audit_log: "AUDIT_LOG"
+  audit_log: "AUDIT_LOG",
+  access_policy: "ACCESS_POLICY"
 };
 
 module.exports = async function handler(req, res) {
@@ -126,11 +195,51 @@ module.exports = async function handler(req, res) {
 
   const t0 = Date.now();
   const { url: connUrl, envVar } = findNeonConnectionString();
+  const signingSecret = getSigningSecret(connUrl);
+
+  // Endpoint de Inicio de Sesión (POST action === "login") — funciona incluso antes de verificar BD
+  if (req.method === "POST") {
+    const parsedBody = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    if (parsedBody.action === "login") {
+      const profile = verifyUserPassword(parsedBody.userId, parsedBody.password);
+      if (!profile) {
+        return res.status(401).json({
+          ok: false,
+          code: "INVALID_CREDENTIALS",
+          error: "ID de usuario o contraseña incorrectos."
+        });
+      }
+      const { token, expiresAt } = issueAuthToken(profile, signingSecret);
+      return res.status(200).json({
+        ok: true,
+        action: "login",
+        token,
+        expiresAt,
+        user: {
+          id: profile.id,
+          role: profile.role,
+          name: profile.name
+        }
+      });
+    }
+  }
+
+  // Verificar token firmado en toda consulta de lectura/escritura hacia Neon
+  const rawToken = req.headers["x-evir-token"] || "";
+  const session = verifyAuthToken(String(rawToken), signingSecret);
+  if (!session) {
+    return res.status(401).json({
+      ok: false,
+      code: "AUTH_REQUIRED",
+      error: "Sesión no iniciada o expirada. Ingresa nuevamente con tu ID y contraseña."
+    });
+  }
+
   if (!connUrl) {
     return res.status(503).json({
       ok: false,
       code: "MISSING_DATABASE_URL",
-      error: "No se encontró DATABASE_URL ni POSTGRES_URL en las variables de entorno de Vercel. Verifica que la base Neon esté conectada al proyecto en Vercel → Storage y realiza un Redeploy."
+      error: "No se encontró DATABASE_URL ni POSTGRES_URL en las variables de entorno de Vercel. Verifica que Neon esté conectado en Vercel → Storage."
     });
   }
 
@@ -168,6 +277,7 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({
           ok: true,
           mode: "health",
+          authenticatedUser: session,
           latencyMs: Date.now() - t0,
           envVarUsed: envVar,
           host: info.host,
@@ -187,7 +297,6 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // mode === "pull": devolver todas las jornadas y configuraciones almacenadas en Neon
       const dayRows = await query(`
         SELECT day_iso, events_json, updated_at, updated_by
         FROM evir_jornadas
@@ -227,6 +336,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         mode: "pull",
+        authenticatedUser: session,
         latencyMs: Date.now() - t0,
         host: info.host,
         database: info.database,
@@ -241,9 +351,34 @@ module.exports = async function handler(req, res) {
     // POST: Guardar jornadas, configuración, eliminar días o resetear
     // ------------------------------------------------------------------------
     if (req.method === "POST") {
-      const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
+      const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
       const action = String(body.action || "sync_bundle");
-      const auditor = String(body.auditor || "Sistema EVIR VAPA").slice(0, 120);
+      const auditor = `${session.name} [ID ${session.id}]`;
+
+      // Protección estricta de servidor: solo ADMINISTRADOR (3630691) puede borrar jornadas o reiniciar la base
+      if ((action === "reset_all" || action === "delete_days") && session.role !== "ADMIN") {
+        return res.status(403).json({
+          ok: false,
+          code: "ADMIN_REQUIRED",
+          error: "Permiso denegado: solo el Administrador (ID 3630691) puede eliminar jornadas o reiniciar la base de datos."
+        });
+      }
+
+      // Si el Administrador configuró al rol USUARIO en modo SOLO_LECTURA, bloquear escrituras para USER
+      if (session.role !== "ADMIN") {
+        const polRows = await query(`SELECT payload FROM evir_config_state WHERE state_key = 'access_policy'`);
+        if (polRows.length > 0) {
+          let pol = polRows[0].payload;
+          if (typeof pol === "string") { try { pol = JSON.parse(pol); } catch (_) {} }
+          if (pol && pol.userMode === "READ_ONLY") {
+            return res.status(403).json({
+              ok: false,
+              code: "READ_ONLY_ROLE",
+              error: "Tu perfil de Usuario (ID 4224225) se encuentra en modo Solo Lectura y Exportación."
+            });
+          }
+        }
+      }
 
       let upsertedDays = 0;
       let upsertedConfigs = 0;
@@ -268,7 +403,6 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      // Guardar días enviados en body.daysMap (objeto { "YYYY-MM-DD": [...] })
       if (body.daysMap && typeof body.daysMap === "object") {
         for (const [dayIso, evList] of Object.entries(body.daysMap)) {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(dayIso) || !Array.isArray(evList)) continue;
@@ -286,9 +420,12 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      // Guardar entidades de configuración enviadas en body.config
       if (body.config && typeof body.config === "object") {
         for (const [dbKey, jsProp] of Object.entries(CONFIG_KEYS_MAP)) {
+          // Solo ADMIN puede modificar maestros de couriers, vehicles o access_policy
+          if (session.role !== "ADMIN" && (dbKey === "couriers" || dbKey === "vehicles" || dbKey === "access_policy")) {
+            continue;
+          }
           if (body.config[jsProp] !== undefined && body.config[jsProp] !== null) {
             await query(
               `INSERT INTO evir_config_state (state_key, payload, updated_at, updated_by)
@@ -304,7 +441,6 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      // Consultar totales reales tras la escritura para confirmación verificable al usuario
       const totRes = await query(`
         SELECT COUNT(*)::int AS days_count, COALESCE(SUM(events_count), 0)::int AS total_events, MIN(day_iso) AS min_day, MAX(day_iso) AS max_day
         FROM evir_jornadas

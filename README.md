@@ -23,10 +23,19 @@ Al abrir la aplicación en Vercel, `api/sync.js` crea y mantiene automáticament
 1. **`evir_jornadas`**: Guarda **1 fila por cada fecha cargada (`day_iso`)**, con la cantidad exacta de eventos (`events_count`), el detalle completo inmutable (`events_json`), fecha de actualización y auditor responsable.
 2. **`evir_config_state`**: Guarda en tiempo real `couriers`, `vehicles`, `diario_ov` (Matriz de Asistencia), `viatico_ov` (correcciones y cierre de actas), `holidays` y `audit_log`.
 
+## Control de Acceso por Contraseña y Roles
+
+El sistema cuenta con autenticación obligatoria al ingresar (validada mediante hash criptográfico SHA-256 con sal y tokens firmados HMAC-SHA256 en `/api/sync`):
+
+- **Administrador (`ID N° 3630691`):** Acceso completo a las 8 pestañas, incluyendo **BBDD — Administración de Couriers y Vehículos**, eliminación de jornadas, restauración de respaldos/snapshots y configuración del nivel de permisos del perfil Usuario.
+- **Usuario (`ID N° 4224225`):** Acceso operativo a Dashboard, Viáticos, Tabla EVIR, Acta Revisión, Matriz Diario, Flota e Historial por Courier (sin acceso a eliminación de jornadas ni edición de maestros BBDD). El Administrador puede alternar este perfil entre **Modo Operativo** y **Modo Solo Lectura** desde la pestaña 8.
+- *Opcional en Vercel:* Si en el futuro deseas cambiar la contraseña global sin editar código, puedes definir la variable de entorno `EVIR_APP_PASSWORD` en **Vercel → Settings → Environment Variables**.
+
 ## Cómo Verificar que Neon Está Procesando Correctamente
 
 1. **Desde la propia aplicación (en tu link `.vercel.app`):**
-   - En la esquina superior derecha verás el botón **`🟢 Neon Cloud: XX días`**.
-   - Haz clic sobre ese botón para abrir el **Verificador en Vivo — Neon PostgreSQL**, donde podrás ver el servidor host de Neon, versión de PostgreSQL, latencia SQL en milisegundos, total de días y eventos guardados en `evir_jornadas`, y probar o forzar la sincronización con 1 clic.
+   - Inicia sesión con tu **ID N°** y contraseña.
+   - En la esquina superior derecha verás tu insignia de rol (`👑 Admin` o `👤 Usuario`) y el botón **`🟢 Neon Cloud: XX días`**.
+   - Haz clic sobre **`🟢 Neon Cloud`** para abrir el **Verificador en Vivo — Neon PostgreSQL**, donde podrás ver el servidor host de Neon, versión de PostgreSQL, sesión autenticada, latencia SQL en milisegundos, total de días y eventos guardados en `evir_jornadas`, y probar o forzar la sincronización con 1 clic.
 2. **Desde el panel de Vercel / Neon:**
    - En Vercel entra a **Storage → tu base Neon → Open in Neon → Tables** y selecciona `evir_jornadas` para ver cada día cargado como una fila en la nube.

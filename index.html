@@ -359,9 +359,32 @@
     .fx-print-logo .m { font-size: 32px; font-weight: 900; letter-spacing: -1.5px; }
     .fx-print-logo .s { font-size: 15px; color: var(--fx-purple); letter-spacing: 1px; margin-left: 44px; margin-top: -3px; }
 
+    /* Control de Acceso y Roles (Admin 3630691 / Usuario 4224225) */
+    body.app-locked { overflow: hidden !important; }
+    body.role-user .admin-only { display: none !important; }
+    body.role-readonly .write-only { display: none !important; }
+
+    .auth-overlay {
+      position: fixed; inset: 0; z-index: 10000;
+      background: radial-gradient(circle at top right, #6B21A8 0%, #2E0B57 52%, #17052E 100%);
+      display: flex; align-items: center; justify-content: center; padding: 18px;
+    }
+    .auth-overlay.hidden { display: none !important; }
+    .auth-card {
+      background: #FFFFFF; width: 100%; max-width: 430px; border-radius: 14px;
+      padding: 28px 26px; box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+      border-top: 5px solid var(--fx-orange);
+    }
+    .auth-input {
+      width: 100%; padding: 10px 12px; font-size: 13.5px; font-weight: 700;
+      border: 1.5px solid #CBD5E1; border-radius: 8px; background: #F8FAFC; color: #0F172A;
+    }
+    .auth-input:focus { background: #FFFFFF; outline: 2px solid var(--fx-purple); border-color: transparent; }
+
     @media print {
+      body.app-locked * { display: none !important; }
       body { background: #fff; }
-      .topbar, .nav-tabs, .no-print { display: none !important; }
+      .topbar, .nav-tabs, .no-print, .auth-overlay { display: none !important; }
       .container { margin: 0; padding: 0; max-width: 100%; }
       .tab-panel { display: none !important; }
       #panel-acta { display: block !important; }
@@ -369,7 +392,50 @@
     }
   </style>
 </head>
-<body>
+<body class="app-locked">
+
+  <!-- PANTALLA DE AUTENTICACIÓN Y CONTROL DE ROLES EVIR VAPA -->
+  <div class="auth-overlay" id="authGateOverlay">
+    <div class="auth-card">
+      <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
+        <div class="fx-logo" style="background:#F8FAFC; border:1px solid #E2E8F0; font-size:26px;"><span class="fed">Fed</span><span class="ex">Ex</span></div>
+        <div>
+          <div style="font-size:15px; font-weight:900; color:var(--fx-purple-dark); line-height:1.2;">ESTACIÓN VAPA — ACCESO EVIR</div>
+          <div style="font-size:11.5px; color:var(--muted); font-weight:600;">Sistema de Auditoría, Viáticos y Control de Flota</div>
+        </div>
+      </div>
+
+      <form onsubmit="event.preventDefault(); submitEvirLogin();">
+        <div style="margin-bottom:12px;">
+          <label for="loginUserId" style="display:block; font-size:11.5px; font-weight:800; color:#334155; margin-bottom:5px;">🪪 ID N° DE USUARIO / ADMINISTRADOR:</label>
+          <input type="text" id="loginUserId" class="auth-input" inputmode="numeric" autocomplete="username" placeholder="Ingresa tu N° de ID" required />
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label for="loginPassword" style="display:block; font-size:11.5px; font-weight:800; color:#334155; margin-bottom:5px;">🔑 CONTRASEÑA DE ACCESO:</label>
+          <div style="position:relative; display:flex; align-items:center;">
+            <input type="password" id="loginPassword" class="auth-input" autocomplete="current-password" placeholder="Ingresa la contraseña" style="padding-right:42px;" required />
+            <button type="button" onclick="toggleLoginPasswordVisibility()" title="Mostrar / ocultar contraseña" style="position:absolute; right:8px; background:none; border:none; cursor:pointer; font-size:15px; padding:4px;">👁️</button>
+          </div>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:7px; font-size:12px; color:#475569; margin-bottom:14px; cursor:pointer; user-select:none;">
+          <input type="checkbox" id="loginRemember" checked />
+          <span>Mantener sesión activa por 12 horas en este navegador</span>
+        </label>
+
+        <div id="loginErrorBox" style="display:none; background:#FEF2F2; border:1px solid #FCA5A5; color:#991B1B; padding:8px 10px; border-radius:7px; font-size:12px; font-weight:700; margin-bottom:12px;"></div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn btn-purple" style="width:100%; justify-content:center; padding:10px 14px; font-size:13px;">
+          🔐 Ingresar al Sistema EVIR VAPA
+        </button>
+      </form>
+
+      <div style="margin-top:14px; padding-top:10px; border-top:1px solid #E2E8F0; font-size:11px; color:var(--muted); text-align:center;">
+        Acceso restringido por perfil autorizado (Usuario / Administrador) · Trazabilidad activa en Neon Cloud
+      </div>
+    </div>
+  </div>
 
   <header class="topbar">
     <div class="brand">
@@ -380,6 +446,9 @@
       </div>
     </div>
     <div class="top-actions">
+      <div id="sessionRoleBadge" style="display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.18); padding:5px 10px; border-radius:6px; border:1px solid rgba(255,255,255,0.35); font-size:11.5px; font-weight:800;">
+        🔒 Sin sesión
+      </div>
       <div style="display:flex; align-items:center; gap:5px; background:rgba(255,255,255,0.14); padding:4px 9px; border-radius:6px; border:1px solid rgba(255,255,255,0.28);">
         <span style="font-size:11px; font-weight:700;">👮 Auditor:</span>
         <select id="activeAuditorSelect" onchange="localStorage.setItem('vapa_pro_auditor', this.value)" style="background:transparent; color:#fff; border:none; font-weight:800; font-size:11.5px; padding:2px 4px; outline:none;">
@@ -391,10 +460,11 @@
       <button class="btn btn-outline" id="neonStatusBtn" onclick="openNeonDiagnosticsModal()" title="Verificar estado en vivo y tablas procesadas en Neon PostgreSQL" style="font-weight:800;">
         ☁️ Neon: Verificando...
       </button>
-      <label class="btn btn-orange" for="xlsxUpload">📂 Cargar EVIR (.xlsx / .csv Masivo o Diario)</label>
+      <label class="btn btn-orange write-only" for="xlsxUpload">📂 Cargar EVIR (.xlsx / .csv Masivo o Diario)</label>
       <input type="file" id="xlsxUpload" accept=".xlsx,.xls,.csv" multiple style="display:none" />
       <button class="btn btn-outline" onclick="exportFullExcel()">📥 Exportar Excel (5 Pestañas)</button>
       <button class="btn btn-outline" onclick="openTab('acta'); setTimeout(()=>window.print(), 180);">🖨️ Imprimir Acta EVIR</button>
+      <button class="btn btn-red btn-sm" onclick="logoutEvirSession()" title="Cerrar sesión actual">🚪 Salir</button>
     </div>
   </header>
 
@@ -406,7 +476,7 @@
     <button class="tab-btn" id="btn-diario" onclick="openTab('diario')">👥 5. Matriz Diario (Dotación)</button>
     <button class="tab-btn" id="btn-flota" onclick="openTab('flota')">🚚 6. Flota & Bitácora Patente</button>
     <button class="tab-btn" id="btn-courier" onclick="openTab('courier')">🪪 7. Historial por Courier</button>
-    <button class="tab-btn" id="btn-bbdd" onclick="openTab('bbdd')">⚙️ 8. BBDD — Administración de Couriers y Vehículos</button>
+    <button class="tab-btn admin-only" id="btn-bbdd" onclick="openTab('bbdd')">⚙️ 8. BBDD — Administración de Couriers y Vehículos</button>
   </nav>
 
   <main class="container">
@@ -416,7 +486,7 @@
       <div class="filter-row">
         <label style="font-weight:800; color:var(--fx-purple);">📅 DÍA ACTIVO:</label>
         <select id="dateSelector" onchange="changeDate(this.value)" style="font-weight:800; border:2px solid var(--fx-purple);"></select>
-        <button class="btn btn-red btn-sm" onclick="deleteActiveDay()" title="Eliminar el día actualmente seleccionado">🗑️ Eliminar Día</button>
+        <button class="btn btn-red btn-sm admin-only" id="btnDeleteActiveDay" onclick="deleteActiveDay()" title="Eliminar el día actualmente seleccionado (Solo Administrador 3630691)">🗑️ Eliminar Día</button>
 
         <span style="color:#CBD5E1; margin:0 4px;">|</span>
 
@@ -889,6 +959,26 @@
           </div>
         </div>
         <div id="snapshotsListBox" style="font-size:11px; color:var(--muted); margin-top:8px;"></div>
+      </div>
+
+      <!-- CONTROL DE ACCESO Y PERMISOS POR ROL (EXCLUSIVO ADMINISTRADOR 3630691) -->
+      <div class="card admin-only" style="border:1.5px solid #C4B5FD; background:#FAF5FF;">
+        <div class="card-header" style="margin-bottom:0;">
+          <div>
+            <div class="card-title">🔐 Control de Acceso y Nivel de Permisos (Exclusivo Administrador ID 3630691)</div>
+            <div style="font-size:11.5px; color:var(--muted);">
+              Perfiles activos: <strong>👑 Administrador:</strong> <code>3630691</code> (Control total + BBDD) &nbsp;|&nbsp;
+              <strong>👤 Usuario:</strong> <code>4224225</code> (Sin eliminación de jornadas ni edición de maestros BBDD).
+            </div>
+          </div>
+          <div class="filter-row">
+            <label style="font-size:11.5px; font-weight:800; color:var(--fx-purple);">Alcance del Usuario 4224225:</label>
+            <select id="userRoleModeSelect" onchange="updateUserAccessPolicy(this.value)" style="font-weight:700;">
+              <option value="OPERATIVO">🛠️ Operativo (Consulta, Exportación, Carga EVIR y Revisión — Sin Borrar Días ni BBDD)</option>
+              <option value="READ_ONLY">👁️ Solo Lectura (Consulta, Impresión de Acta y Descarga PDF / Excel)</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap:14px;">
@@ -1713,6 +1803,40 @@ let AUDIT_LOG = safeJsonParse(localStorage.getItem("vapa_pro_audit_log"), null) 
 let SNAPSHOTS = safeJsonParse(localStorage.getItem("vapa_pro_snapshots"), null) || safeJsonParse(localStorage.getItem("vapa_pro_snapshots_meta"), null) || [];
 let MIGRATION_REPORT = safeJsonParse(localStorage.getItem("vapa_pro_migration_report_v3"), null) || null;
 let PRE_MIGRATION_BACKUP_CACHE = safeJsonParse(localStorage.getItem("vapa_pro_pre_migration_backup_v3"), null) || null;
+let ACCESS_POLICY = safeJsonParse(localStorage.getItem("vapa_pro_access_policy"), null) || { userMode: "OPERATIVO" };
+
+// Estado de sesión autenticada (Admin 3630691 / Usuario 4224225)
+const authSession = {
+  authenticated: false,
+  userId: "",
+  role: "", // "ADMIN" | "USER"
+  name: "",
+  token: "",
+  expiresAt: 0
+};
+
+function isCurrentUserAdmin() {
+  return authSession.authenticated && authSession.role === "ADMIN";
+}
+
+function requireAdminRole(actionDesc = "ejecutar esta acción administrativa") {
+  if (isCurrentUserAdmin()) return true;
+  alert(`🔒 Permiso denegado:\nSolo el perfil ADMINISTRADOR (ID N° 3630691) está autorizado para ${actionDesc}.`);
+  return false;
+}
+
+function requireWritePermission(actionDesc = "modificar registros") {
+  if (!authSession.authenticated) {
+    alert("🔒 Debes iniciar sesión para operar en el sistema.");
+    return false;
+  }
+  if (authSession.role === "ADMIN") return true;
+  if (ACCESS_POLICY && ACCESS_POLICY.userMode === "READ_ONLY") {
+    alert(`🔒 Modo Solo Lectura:\nEl perfil USUARIO (ID N° ${authSession.userId}) está configurado actualmente solo para consulta, impresión de actas y descarga de reportes.`);
+    return false;
+  }
+  return true;
+}
 
 // Valida estrictamente que una fecha YYYY-MM-DD exista en el calendario real (evita errores por meses > 12 como 2026-18-11)
 function isValidIsoDate(iso) {
@@ -1750,7 +1874,12 @@ function formatNowDMYHM() {
 
 function getActiveAuditor() {
   const el = document.getElementById("activeAuditorSelect");
-  return (el && el.value) ? el.value : (localStorage.getItem("vapa_pro_auditor") || "Juan Carlos Leal (JC)");
+  const baseName = (el && el.value) ? el.value : (localStorage.getItem("vapa_pro_auditor") || "Juan Carlos Leal (JC)");
+  if (authSession.authenticated && authSession.userId) {
+    if (baseName.includes(authSession.userId)) return baseName;
+    return `${baseName} [ID ${authSession.userId}]`;
+  }
+  return baseName;
 }
 
 // Motor IndexedDB de alta capacidad (cientos de MB, sin el límite de 5 MB de localStorage)
@@ -1917,6 +2046,7 @@ function createManualSnapshot() {
 }
 
 async function restoreSnapshotById(snapId) {
+  if (!requireAdminRole("restaurar puntos de restauración del sistema")) return;
   let snap = SNAPSHOTS.find(s => s.id === snapId);
   if (!snap || !snap.payload) {
     const idbSnaps = await idbGet("snapshots_store", "all_snapshots");
@@ -1961,7 +2091,8 @@ function mirrorToIndexedDB(savedAtMs = Date.now()) {
     DIARIO_OV,
     VIATICO_OV,
     HOLIDAYS_DB,
-    AUDIT_LOG
+    AUDIT_LOG,
+    ACCESS_POLICY
   });
 }
 
@@ -1992,6 +2123,7 @@ function persistAll(syncOpts = {}) {
     localStorage.setItem("vapa_pro_diario_ov", JSON.stringify(DIARIO_OV));
     localStorage.setItem("vapa_pro_viatico_ov", JSON.stringify(VIATICO_OV));
     localStorage.setItem("vapa_pro_holidays", JSON.stringify(HOLIDAYS_DB));
+    localStorage.setItem("vapa_pro_access_policy", JSON.stringify(ACCESS_POLICY));
     localStorage.setItem("vapa_pro_audit_log", JSON.stringify(trimAudit ? AUDIT_LOG.slice(0, 100) : AUDIT_LOG));
     localStorage.setItem("vapa_pro_snapshots_meta", JSON.stringify(getSnapshotsLiteMeta()));
     localStorage.setItem("vapa_pro_saved_at", String(nowMs));
@@ -3128,6 +3260,7 @@ function changeDate(d) {
 }
 
 function deleteActiveDay() {
+  if (!requireAdminRole("eliminar jornadas cargadas")) return;
   if (!activeDate || !DAYS_DB[activeDate]) return;
   const allDays = Object.keys(DAYS_DB);
   if (allDays.length <= 1) {
@@ -3145,6 +3278,7 @@ function deleteActiveDay() {
 }
 
 function deleteDayByIso(dayIso) {
+  if (!requireAdminRole("eliminar jornadas desde BBDD")) return;
   const allDays = Object.keys(DAYS_DB);
   if (allDays.length <= 1) {
     alert("Debe permanecer al menos 1 día en el sistema.");
@@ -3160,6 +3294,7 @@ function deleteDayByIso(dayIso) {
 }
 
 function deleteDaysOutOfRange() {
+  if (!requireAdminRole("eliminar jornadas fuera de rango")) return;
   const inRange = new Set(getDaysInRange());
   const outDays = Object.keys(DAYS_DB).filter(d => !inRange.has(d));
   if (!outDays.length) return alert("No hay días fuera del rango seleccionado actualmente.");
@@ -3182,6 +3317,7 @@ function loadActiveDayIntoActa() {
 }
 
 function applyAsnFix(badAsn, targetAsn) {
+  if (!requireWritePermission("aplicar corrección de ASN")) return;
   const pat = VEHICLES[targetAsn]?.patente || targetAsn;
   (DAYS_DB[activeDate] || []).forEach(r => {
     if (Number(r[1]) === badAsn) { r[10] = badAsn; r[1] = targetAsn; }
@@ -3237,6 +3373,7 @@ function previewModalKms() {
 }
 
 function saveOdModal() {
+  if (!requireWritePermission("registrar correcciones de odómetro o viáticos")) return;
   const dayIso = document.getElementById("modDate").value;
   const fid = Number(document.getElementById("modFedexId").value);
   const asn = Number(document.getElementById("modAsn").value);
@@ -3288,6 +3425,7 @@ function setModalNullDirect() {
 }
 
 function quickViaticoAction(dayIso, fid, asn, action) {
+  if (!requireWritePermission("modificar estados de viático o acta")) return;
   const tKey = getTripKey(dayIso, fid, asn);
   const audit = dayAuditCache[dayIso];
   const t = audit?.trips.find(x => x.fedexId === Number(fid) && x.asn === Number(asn));
@@ -3938,6 +4076,11 @@ function getDiarioCell(id, c, dayIso) {
 }
 
 function setDiarioCell(dayIso, id, val) {
+  if (!requireWritePermission("modificar la Matriz de Asistencia")) {
+    renderDiarioMatrix();
+    renderBbddTables();
+    return;
+  }
   const c = COURIERS[id];
   const k = `${dayIso}_${id}`;
   const prevVal = getDiarioCell(id, c || {}, dayIso);
@@ -4146,6 +4289,7 @@ function toggleDiarioToolsPanel(mode) {
 }
 
 function addHolidayToCalendar() {
+  if (!requireAdminRole("configurar el calendario de feriados")) return;
   const d = document.getElementById("inHolidayDate")?.value;
   const name = (document.getElementById("inHolidayName")?.value || "").trim();
   if (!d || !name) return alert("Ingresa la fecha y el nombre del feriado.");
@@ -4165,6 +4309,7 @@ function addHolidayToCalendar() {
 }
 
 function removeHolidayFromCalendar(d) {
+  if (!requireAdminRole("quitar feriados del calendario")) return;
   const name = HOLIDAYS_DB[d];
   if (!name) return;
   if (!confirm(`¿Quitar el feriado "${name}" (${isoToDMY(d)}) del calendario?`)) return;
@@ -4183,6 +4328,7 @@ function removeHolidayFromCalendar(d) {
 }
 
 async function restorePreMigrationBackupV3() {
+  if (!requireAdminRole("restaurar respaldos pre-migración")) return;
   const key = (MIGRATION_REPORT && MIGRATION_REPORT.backupKey) ? MIGRATION_REPORT.backupKey : "vapa_pro_pre_migration_backup_v3";
   let b = safeJsonParse(localStorage.getItem(key), null) || PRE_MIGRATION_BACKUP_CACHE;
   if (!b) {
@@ -4869,6 +5015,7 @@ function clearCourierForm() {
 }
 
 function applyStatusToRange(id, statusVal) {
+  if (!requireWritePermission("aplicar estados masivos en la Matriz Diario")) return;
   const c = COURIERS[id];
   if (!c) return;
   const normStatus = (statusVal === "ID_OK" || statusVal === "ID + OK")
@@ -4893,6 +5040,7 @@ function applyStatusToRange(id, statusVal) {
 }
 
 function saveCourier() {
+  if (!requireAdminRole("crear o modificar Couriers en BBDD")) return;
   const idRaw = document.getElementById("inCId").value.trim();
   const id = Number(idRaw);
   const name = document.getElementById("inCName").value.trim().toUpperCase().replace(/\s+/g, " ");
@@ -4994,6 +5142,7 @@ function saveCourier() {
 }
 
 function toggleCourierActive(id) {
+  if (!requireAdminRole("activar o dar de baja Couriers en BBDD")) return;
   const c = COURIERS[id];
   if (!c) return;
   const currentlyActive = c.active !== false;
@@ -5009,6 +5158,7 @@ function toggleCourierActive(id) {
 }
 
 function deleteCourier(id) {
+  if (!requireAdminRole("eliminar Couriers en BBDD")) return;
   const c = COURIERS[id];
   if (!c) return;
   const dep = getCourierHistoricalDependencies(id);
@@ -5072,6 +5222,7 @@ function clearVehicleForm() {
 }
 
 function saveVehicle() {
+  if (!requireAdminRole("crear o modificar Vehículos en BBDD")) return;
   const asnRaw = document.getElementById("inVAsn").value.trim();
   const asn = Number(asnRaw);
   const patente = document.getElementById("inVPat").value.trim().toUpperCase().replace(/\s+/g, "-");
@@ -5132,6 +5283,7 @@ function saveVehicle() {
 }
 
 function toggleVehicleActive(asn) {
+  if (!requireAdminRole("activar o dar de baja Vehículos en BBDD")) return;
   const v = VEHICLES[asn];
   if (!v) return;
   const currentlyActive = v.active !== false;
@@ -5147,6 +5299,7 @@ function toggleVehicleActive(asn) {
 }
 
 function deleteVehicle(asn) {
+  if (!requireAdminRole("eliminar Vehículos en BBDD")) return;
   const v = VEHICLES[asn];
   if (!v) return;
   const dep = getVehicleHistoricalDependencies(asn);
@@ -5557,6 +5710,7 @@ function readSingleFileBuffer(file) {
 }
 
 async function handleEvirFilesUpload(files) {
+  if (!requireWritePermission("cargar archivos EVIR")) return;
   if (typeof XLSX === "undefined") return alert("SheetJS requiere conexión a internet para procesar archivos.");
   const fileArr = Array.from(files || []);
   if (!fileArr.length) return;
@@ -6571,6 +6725,10 @@ function exportJsonBackup() {
 }
 
 function importJsonBackup(e) {
+  if (!requireAdminRole("restaurar respaldos completos (.json)")) {
+    if (e && e.target) e.target.value = "";
+    return;
+  }
   const f = e.target.files[0];
   if (!f) return;
   const r = new FileReader();
@@ -6611,6 +6769,7 @@ function importJsonBackup(e) {
 }
 
 async function factoryReset() {
+  if (!requireAdminRole("reiniciar la base de datos a valores de fábrica")) return;
   if (!confirm("¿Restaurar los datos a los valores iniciales de estación VAPA? Se creará un Snapshot automático en caso de que desees deshacer.")) return;
   createSnapshot("Antes de restaurar valores de fábrica");
   if (window.location.protocol !== "file:" && neonSyncState.available) {
@@ -6618,7 +6777,7 @@ async function factoryReset() {
       try {
         await fetch("/api/sync", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getNeonAuthHeaders(true),
           body: JSON.stringify({ action: "reset_all", auditor: getActiveAuditor() })
         });
       } catch (_) {}
@@ -6631,6 +6790,7 @@ async function factoryReset() {
   localStorage.removeItem("vapa_pro_diario_ov");
   localStorage.removeItem("vapa_pro_viatico_ov");
   localStorage.removeItem("vapa_pro_holidays");
+  localStorage.removeItem("vapa_pro_access_policy");
   localStorage.removeItem("vapa_pro_idb_primary");
   localStorage.removeItem("vapa_pro_saved_at");
   await idbDelete("state_mirror", "latest");
@@ -6638,12 +6798,360 @@ async function factoryReset() {
 }
 
 function openTab(id) {
+  if (id === "bbdd" && !requireAdminRole("acceder a la administración de BBDD")) return;
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
   const btn = document.getElementById("btn-" + id);
   const pnl = document.getElementById("panel-" + id);
   if (btn) btn.classList.add("active");
   if (pnl) pnl.classList.add("active");
+}
+
+// ============================================================================
+// 9B. AUTENTICACIÓN Y CONTROL DE ROLES (USUARIO 4224225 / ADMIN 3630691)
+// ============================================================================
+const LOCAL_AUTH_PROFILES = {
+  "3630691": {
+    id: "3630691",
+    role: "ADMIN",
+    name: "Juan Carlos Leal (JC)",
+    saltedHash: "e29203e05d0cad669154237621e07ee6cf3cdc76b9c72d186271c4a83b12092e"
+  },
+  "4224225": {
+    id: "4224225",
+    role: "USER",
+    name: "Usuario EVIR (4224225)",
+    saltedHash: "52f1ab4d973b897a58b889dfac3f99bb50eeda896054f74cb4619c35877334f2"
+  }
+};
+
+// SHA-256 puro en JS compatible tanto con HTTPS (Vercel) como con archivos locales (file:// sin WebCrypto)
+function sha256PureJs(asciiStr) {
+  const utf8 = typeof TextEncoder !== "undefined"
+    ? new TextEncoder().encode(String(asciiStr))
+    : Uint8Array.from(unescape(encodeURIComponent(String(asciiStr))), c => c.charCodeAt(0));
+
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+
+  const l = utf8.length;
+  const totalBlocks = Math.ceil((l + 9) / 64);
+  const padded = new Uint8Array(totalBlocks * 64);
+  padded.set(utf8);
+  padded[l] = 0x80;
+
+  const bitLenHi = Math.floor((l * 8) / 0x100000000);
+  const bitLenLo = (l * 8) >>> 0;
+  const dv = new DataView(padded.buffer);
+  dv.setUint32(padded.length - 8, bitLenHi, false);
+  dv.setUint32(padded.length - 4, bitLenLo, false);
+
+  const W = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+  for (let offset = 0; offset < padded.length; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      W[i] = dv.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+      const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+    }
+
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ ((~e) & g);
+      const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+
+      h = g; g = f; f = e;
+      e = (d + temp1) >>> 0;
+      d = c; c = b; b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+
+  return [h0, h1, h2, h3, h4, h5, h6, h7]
+    .map(v => v.toString(16).padStart(8, "0"))
+    .join("");
+}
+
+function getNeonAuthHeaders(includeJsonContentType = false) {
+  const hdrs = {};
+  if (includeJsonContentType) hdrs["Content-Type"] = "application/json";
+  if (authSession.token) hdrs["X-Evir-Token"] = authSession.token;
+  return hdrs;
+}
+
+function toggleLoginPasswordVisibility() {
+  const inp = document.getElementById("loginPassword");
+  if (!inp) return;
+  inp.type = inp.type === "password" ? "text" : "password";
+}
+
+function syncRoleUiClasses() {
+  const body = document.body;
+  const overlay = document.getElementById("authGateOverlay");
+  const badge = document.getElementById("sessionRoleBadge");
+  const polSel = document.getElementById("userRoleModeSelect");
+
+  if (polSel && ACCESS_POLICY && ACCESS_POLICY.userMode) {
+    polSel.value = ACCESS_POLICY.userMode;
+  }
+
+  if (!authSession.authenticated) {
+    body.classList.add("app-locked");
+    body.classList.remove("role-admin", "role-user", "role-readonly");
+    if (overlay) overlay.classList.remove("hidden");
+    if (badge) {
+      badge.innerHTML = `🔒 Sin sesión`;
+      badge.style.background = "rgba(255,255,255,0.18)";
+      badge.style.borderColor = "rgba(255,255,255,0.35)";
+    }
+    return;
+  }
+
+  body.classList.remove("app-locked");
+  if (overlay) overlay.classList.add("hidden");
+
+  if (authSession.role === "ADMIN") {
+    body.classList.add("role-admin");
+    body.classList.remove("role-user", "role-readonly");
+    if (badge) {
+      badge.innerHTML = `👑 Admin: ${escapeHtmlStr(authSession.userId)}`;
+      badge.style.background = "#059669";
+      badge.style.borderColor = "#6EE7B7";
+      badge.title = `Sesión Administrador (${authSession.name}) — Acceso total habilitado`;
+    }
+  } else {
+    body.classList.add("role-user");
+    body.classList.remove("role-admin");
+    const isReadOnly = ACCESS_POLICY && ACCESS_POLICY.userMode === "READ_ONLY";
+    body.classList.toggle("role-readonly", Boolean(isReadOnly));
+    if (badge) {
+      badge.innerHTML = isReadOnly
+        ? `👁️ Usuario (Lectura): ${escapeHtmlStr(authSession.userId)}`
+        : `👤 Usuario: ${escapeHtmlStr(authSession.userId)}`;
+      badge.style.background = isReadOnly ? "#475569" : "#2563EB";
+      badge.style.borderColor = isReadOnly ? "#CBD5E1" : "#93C5FD";
+      badge.title = `Sesión Usuario (${authSession.userId}) — ${isReadOnly ? "Modo Solo Lectura" : "Modo Operativo (sin eliminación de jornadas ni BBDD)"}`;
+    }
+    // Si estaba abierta la pestaña 8 (BBDD) antes de cambiar a perfil Usuario, regresar al Dashboard
+    const bbddPanel = document.getElementById("panel-bbdd");
+    if (bbddPanel && bbddPanel.classList.contains("active")) {
+      openTab("dash");
+    }
+  }
+}
+
+function applyAuthenticatedSession(sess, persistRemember = true) {
+  authSession.authenticated = true;
+  authSession.userId = String(sess.userId || sess.id || "");
+  authSession.role = String(sess.role || "USER");
+  authSession.name = String(sess.name || `ID ${authSession.userId}`);
+  authSession.token = String(sess.token || "LOCAL_SESSION");
+  authSession.expiresAt = Number(sess.expiresAt || (Date.now() + 12 * 60 * 60 * 1000));
+
+  const payload = JSON.stringify(authSession);
+  try { sessionStorage.setItem("vapa_pro_auth_session", payload); } catch (_) {}
+  if (persistRemember) {
+    try { localStorage.setItem("vapa_pro_auth_session", payload); } catch (_) {}
+  } else {
+    try { localStorage.removeItem("vapa_pro_auth_session"); } catch (_) {}
+  }
+
+  const audSel = document.getElementById("activeAuditorSelect");
+  if (audSel && authSession.userId === "3630691") {
+    audSel.value = "Juan Carlos Leal (JC)";
+    localStorage.setItem("vapa_pro_auditor", audSel.value);
+  }
+
+  syncRoleUiClasses();
+  renderEverything();
+}
+
+function updateUserAccessPolicy(newMode) {
+  if (!requireAdminRole("modificar el nivel de permisos del perfil Usuario")) return;
+  const cleanMode = newMode === "READ_ONLY" ? "READ_ONLY" : "OPERATIVO";
+  const prevMode = (ACCESS_POLICY && ACCESS_POLICY.userMode) || "OPERATIVO";
+  ACCESS_POLICY = {
+    userMode: cleanMode,
+    updatedAt: formatNowDMYHM(),
+    updatedBy: getActiveAuditor()
+  };
+  logAuditEvent(
+    "Control de Acceso (Roles)",
+    "Usuario ID 4224225",
+    prevMode,
+    cleanMode,
+    cleanMode === "READ_ONLY"
+      ? "Perfil Usuario restringido a Solo Lectura y Exportación"
+      : "Perfil Usuario habilitado para operación diaria (sin borrado ni BBDD)"
+  );
+  persistAll();
+  syncRoleUiClasses();
+  renderBbddTables();
+}
+
+async function submitEvirLogin() {
+  const idEl = document.getElementById("loginUserId");
+  const pwdEl = document.getElementById("loginPassword");
+  const remEl = document.getElementById("loginRemember");
+  const errBox = document.getElementById("loginErrorBox");
+  const btn = document.getElementById("loginSubmitBtn");
+
+  const cleanId = String(idEl?.value || "").trim();
+  const rawPwd = String(pwdEl?.value || "").trim();
+  const remember = remEl ? Boolean(remEl.checked) : true;
+
+  if (errBox) {
+    errBox.style.display = "none";
+    errBox.textContent = "";
+  }
+
+  if (!cleanId || !rawPwd) {
+    if (errBox) {
+      errBox.textContent = "⚠️ Ingresa tu N° de ID y la contraseña.";
+      errBox.style.display = "block";
+    }
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "🔄 Verificando credenciales...";
+  }
+
+  try {
+    // 1. Si está publicado en Vercel (http/https), validar contra /api/sync y obtener token HMAC firmado
+    if (window.location.protocol !== "file:") {
+      try {
+        const resp = await fetch("/api/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "login", userId: cleanId, password: rawPwd })
+        });
+
+        if (resp.status !== 404 && resp.status !== 405) {
+          const data = await resp.json();
+          if (!resp.ok || !data.ok) {
+            throw new Error(data.error || "ID de usuario o contraseña incorrectos.");
+          }
+          if (pwdEl) pwdEl.value = "";
+          applyAuthenticatedSession({
+            userId: data.user.id,
+            role: data.user.role,
+            name: data.user.name,
+            token: data.token,
+            expiresAt: data.expiresAt
+          }, remember);
+          await initNeonCloudSync();
+          return;
+        }
+      } catch (netErr) {
+        if (netErr && netErr.message && !/Failed to fetch|NetworkError/i.test(netErr.message)) {
+          throw netErr;
+        }
+      }
+    }
+
+    // 2. Modo local (file:// o servidor estático local sin API): validar hash SHA-256 con sal
+    const profile = LOCAL_AUTH_PROFILES[cleanId];
+    const candidateHash = sha256PureJs(`EVIR_SALT_VAPA:${cleanId}:${rawPwd}`);
+    if (!profile || candidateHash !== profile.saltedHash) {
+      throw new Error("ID de usuario o contraseña incorrectos.");
+    }
+
+    if (pwdEl) pwdEl.value = "";
+    applyAuthenticatedSession({
+      userId: profile.id,
+      role: profile.role,
+      name: profile.name,
+      token: "LOCAL_SESSION",
+      expiresAt: Date.now() + 12 * 60 * 60 * 1000
+    }, remember);
+
+    if (window.location.protocol === "file:") {
+      neonSyncState.status = "LOCAL_FILE";
+      updateNeonStatusBadge();
+    }
+  } catch (err) {
+    if (errBox) {
+      errBox.textContent = "❌ " + (err.message || "Credenciales inválidas.");
+      errBox.style.display = "block";
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "🔐 Ingresar al Sistema EVIR VAPA";
+    }
+  }
+}
+
+function logoutEvirSession(reasonMsg = "") {
+  authSession.authenticated = false;
+  authSession.userId = "";
+  authSession.role = "";
+  authSession.name = "";
+  authSession.token = "";
+  authSession.expiresAt = 0;
+
+  try { sessionStorage.removeItem("vapa_pro_auth_session"); } catch (_) {}
+  try { localStorage.removeItem("vapa_pro_auth_session"); } catch (_) {}
+
+  const pwdEl = document.getElementById("loginPassword");
+  if (pwdEl) pwdEl.value = "";
+
+  const errBox = document.getElementById("loginErrorBox");
+  if (errBox) {
+    if (reasonMsg) {
+      errBox.textContent = "🔒 " + reasonMsg;
+      errBox.style.display = "block";
+    } else {
+      errBox.style.display = "none";
+      errBox.textContent = "";
+    }
+  }
+
+  syncRoleUiClasses();
+  const idEl = document.getElementById("loginUserId");
+  if (idEl) setTimeout(() => idEl.focus(), 80);
+}
+
+function tryRestoreSavedEvirSession() {
+  const raw = sessionStorage.getItem("vapa_pro_auth_session") || localStorage.getItem("vapa_pro_auth_session");
+  if (!raw) return false;
+  const saved = safeJsonParse(raw, null);
+  if (!saved || !saved.userId || !LOCAL_AUTH_PROFILES[saved.userId]) return false;
+  if (!saved.expiresAt || Date.now() >= Number(saved.expiresAt)) {
+    try { sessionStorage.removeItem("vapa_pro_auth_session"); } catch (_) {}
+    try { localStorage.removeItem("vapa_pro_auth_session"); } catch (_) {}
+    return false;
+  }
+  // Si se abre en Vercel (online), exigir token firmado real (no LOCAL_SESSION)
+  if (window.location.protocol !== "file:" && (!saved.token || saved.token === "LOCAL_SESSION")) {
+    return false;
+  }
+  applyAuthenticatedSession(saved, Boolean(localStorage.getItem("vapa_pro_auth_session")));
+  return true;
 }
 
 // ============================================================================
@@ -6713,6 +7221,7 @@ function scheduleNeonCloudSync(opts = {}) {
       neonSyncState.dirtyDays.delete(d);
     });
   }
+  if (!authSession.authenticated) return;
   if (neonSyncState.timer) clearTimeout(neonSyncState.timer);
   neonSyncState.timer = setTimeout(() => {
     flushNeonSyncQueue();
@@ -6721,6 +7230,7 @@ function scheduleNeonCloudSync(opts = {}) {
 
 async function flushNeonSyncQueue() {
   if (window.location.protocol === "file:") return;
+  if (!authSession.authenticated) return;
   if (neonSyncState.inFlight) {
     // Re-agendar si ya hay una subida en curso
     if (neonSyncState.timer) clearTimeout(neonSyncState.timer);
@@ -6746,19 +7256,28 @@ async function flushNeonSyncQueue() {
 
   try {
     const auditor = getActiveAuditor();
+    const cfgPayload = { COURIERS, VEHICLES, DIARIO_OV, VIATICO_OV, HOLIDAYS_DB, AUDIT_LOG, ACCESS_POLICY };
 
     if (doReplace) {
-      await fetch("/api/sync", {
+      const rReset = await fetch("/api/sync", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getNeonAuthHeaders(true),
         body: JSON.stringify({ action: "reset_all", auditor })
       });
+      if (rReset.status === 401) {
+        logoutEvirSession("Tu sesión expiró. Ingresa nuevamente tu ID y contraseña.");
+        return;
+      }
     } else if (daysToDelete.length > 0) {
-      await fetch("/api/sync", {
+      const rDel = await fetch("/api/sync", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getNeonAuthHeaders(true),
         body: JSON.stringify({ action: "delete_days", days: daysToDelete, auditor })
       });
+      if (rDel.status === 401) {
+        logoutEvirSession("Tu sesión expiró. Ingresa nuevamente tu ID y contraseña.");
+        return;
+      }
     }
 
     // Enviar jornadas en bloques de 20 días para mantenerse muy por debajo del límite de 4.5 MB por petición en Vercel
@@ -6768,13 +7287,17 @@ async function flushNeonSyncQueue() {
     if (daysToUpload.length === 0 && doConfig) {
       const resp = await fetch("/api/sync", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getNeonAuthHeaders(true),
         body: JSON.stringify({
           action: "upsert_config",
           auditor,
-          config: { COURIERS, VEHICLES, DIARIO_OV, VIATICO_OV, HOLIDAYS_DB, AUDIT_LOG }
+          config: cfgPayload
         })
       });
+      if (resp.status === 401) {
+        logoutEvirSession("Tu sesión expiró. Ingresa nuevamente tu ID y contraseña.");
+        return;
+      }
       lastRespData = await resp.json();
       if (!resp.ok || !lastRespData.ok) throw new Error(lastRespData.error || `HTTP ${resp.status}`);
     } else {
@@ -6791,14 +7314,18 @@ async function flushNeonSyncQueue() {
 
         const resp = await fetch("/api/sync", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getNeonAuthHeaders(true),
           body: JSON.stringify({
             action: "sync_bundle",
             auditor,
             daysMap,
-            config: includeCfg ? { COURIERS, VEHICLES, DIARIO_OV, VIATICO_OV, HOLIDAYS_DB, AUDIT_LOG } : undefined
+            config: includeCfg ? cfgPayload : undefined
           })
         });
+        if (resp.status === 401) {
+          logoutEvirSession("Tu sesión expiró. Ingresa nuevamente tu ID y contraseña.");
+          return;
+        }
         lastRespData = await resp.json();
         if (!resp.ok || !lastRespData.ok) throw new Error(lastRespData.error || `HTTP ${resp.status}`);
       }
@@ -6837,10 +7364,18 @@ async function initNeonCloudSync() {
     updateNeonStatusBadge();
     return;
   }
+  if (!authSession.authenticated) return;
 
   updateNeonStatusBadge();
   try {
-    const resp = await fetch("/api/sync?mode=pull", { cache: "no-store" });
+    const resp = await fetch("/api/sync?mode=pull", {
+      cache: "no-store",
+      headers: getNeonAuthHeaders(false)
+    });
+    if (resp.status === 401) {
+      logoutEvirSession("Sesión expirada o inválida. Ingresa nuevamente con tu ID y contraseña.");
+      return;
+    }
     const data = await resp.json();
     if (!resp.ok || !data.ok) {
       throw new Error(data.error || `HTTP ${resp.status}`);
@@ -6893,6 +7428,10 @@ async function initNeonCloudSync() {
     }
     if (Array.isArray(data.AUDIT_LOG) && data.AUDIT_LOG.length > 0) {
       AUDIT_LOG = data.AUDIT_LOG;
+    }
+    if (data.ACCESS_POLICY && typeof data.ACCESS_POLICY === "object") {
+      ACCESS_POLICY = data.ACCESS_POLICY;
+      syncRoleUiClasses();
     }
 
     sanitizeDaysDB();
@@ -6956,6 +7495,7 @@ async function refreshNeonDiagnostics() {
     banner.innerHTML = `💻 Ejecutando desde archivo local (<code>file://</code>) — Almacenamiento activo en IndexedDB local (${localDaysCnt} días).`;
     metrics.innerHTML = `
       <div>• <strong>Modo Actual:</strong> Archivo HTML local en tu computador.</div>
+      <div>• <strong>Sesión Activa:</strong> <b>${escapeHtmlStr(authSession.name || "—")}</b> (Rol: <code>${escapeHtmlStr(authSession.role || "—")}</code>).</div>
       <div>• <strong>Jornadas en este navegador:</strong> <b>${localDaysCnt} días</b> (${localEvCnt.toLocaleString('es-CL')} eventos EVIR).</div>
       <div>• <strong>Conexión Neon Cloud:</strong> Se activa automáticamente al abrir tu enlace publicado en <b>Vercel (<code>https://...vercel.app</code>)</b>.</div>
     `;
@@ -6968,7 +7508,15 @@ async function refreshNeonDiagnostics() {
   banner.innerHTML = `🔄 Ejecutando prueba SQL en vivo contra Neon PostgreSQL (<code>/api/sync?mode=health</code>)...`;
 
   try {
-    const resp = await fetch("/api/sync?mode=health", { cache: "no-store" });
+    const resp = await fetch("/api/sync?mode=health", {
+      cache: "no-store",
+      headers: getNeonAuthHeaders(false)
+    });
+    if (resp.status === 401) {
+      closeNeonDiagnosticsModal();
+      logoutEvirSession("Sesión expirada. Ingresa nuevamente con tu ID y contraseña.");
+      return;
+    }
     const h = await resp.json();
     if (!resp.ok || !h.ok) {
       throw new Error(h.error || `Error HTTP ${resp.status}`);
@@ -7002,7 +7550,7 @@ async function refreshNeonDiagnostics() {
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
         <div><strong>Servidor Host Neon:</strong><br/><code>${h.host}</code></div>
         <div><strong>Base de Datos / Motor:</strong><br/><code>${h.database}</code> (${h.pgVersion})</div>
-        <div><strong>Variable Detectada en Vercel:</strong><br/><code>${h.envVarUsed}</code></div>
+        <div><strong>Sesión Autenticada:</strong><br/><span class="badge b-purple">${escapeHtmlStr(authSession.role)} · ID ${escapeHtmlStr(authSession.userId)}</span></div>
         <div><strong>Latencia Consulta SQL:</strong><br/><span class="badge b-ok">${h.latencyMs} ms (Activo)</span></div>
         <div><strong>Jornadas en Neon (<code>evir_jornadas</code>):</strong><br/><b style="font-size:14px; color:var(--fx-purple);">${h.daysCount} día(s)</b> ${inSync ? '<span class="badge b-ok">✓ 100% Sincronizado con pantalla</span>' : `<span class="badge b-warn">En pantalla: ${localDaysCnt} días</span>`}</div>
         <div><strong>Total Eventos EVIR en Neon:</strong><br/><b style="font-size:14px; color:var(--fx-purple);">${Number(h.totalEvents).toLocaleString('es-CL')} eventos</b></div>
@@ -7032,6 +7580,7 @@ async function refreshNeonDiagnostics() {
 }
 
 async function forcePushAllToNeon() {
+  if (!requireWritePermission("sincronizar y subir datos a Neon Cloud")) return;
   if (window.location.protocol === "file:") {
     return alert("Abre la aplicación desde tu enlace de Vercel para sincronizar con Neon Cloud.");
   }
@@ -7090,6 +7639,7 @@ async function hydrateFromIndexedDBOnStartup() {
       if (idbLatest.DIARIO_OV) DIARIO_OV = { ...DIARIO_OV, ...idbLatest.DIARIO_OV };
       if (idbLatest.VIATICO_OV) VIATICO_OV = { ...VIATICO_OV, ...idbLatest.VIATICO_OV };
       if (idbLatest.HOLIDAYS_DB) HOLIDAYS_DB = { ...HOLIDAYS_DB, ...idbLatest.HOLIDAYS_DB };
+      if (idbLatest.ACCESS_POLICY) ACCESS_POLICY = idbLatest.ACCESS_POLICY;
       if (Array.isArray(idbLatest.AUDIT_LOG) && idbLatest.AUDIT_LOG.length > AUDIT_LOG.length) {
         AUDIT_LOG = idbLatest.AUDIT_LOG;
       }
@@ -7108,8 +7658,19 @@ async function hydrateFromIndexedDBOnStartup() {
 
 rebuildAllAudits();
 (async function bootStorageAndCloud() {
+  if (window.location.protocol === "file:") {
+    neonSyncState.status = "LOCAL_FILE";
+    updateNeonStatusBadge();
+  }
   await hydrateFromIndexedDBOnStartup();
-  await initNeonCloudSync();
+  const restored = tryRestoreSavedEvirSession();
+  if (restored) {
+    await initNeonCloudSync();
+  } else {
+    syncRoleUiClasses();
+    const idEl = document.getElementById("loginUserId");
+    if (idEl) setTimeout(() => idEl.focus(), 100);
+  }
 })();
 </script>
 </body>
