@@ -1,11 +1,10 @@
 {
   "name": "evir-vapa-auditoria",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "private": true,
   "description": "FedEx Express Estación VAPA — Sistema Inteligente de Control, Viáticos y Auditoría EVIR",
   "scripts": {
-    "start": "npx --yes serve . -l 3000",
-    "build": "echo \"Aplicación estática lista en raíz (index.html)\""
+    "start": "npx --yes serve . -l 3000"
   },
   "keywords": [
     "evir",
